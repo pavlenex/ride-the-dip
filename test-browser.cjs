@@ -1,7 +1,8 @@
 const {chromium}=require('playwright')
 const path=require('path'),{pathToFileURL}=require('node:url'),assert=require('node:assert/strict')
 const html=path.resolve('docs/index.html')
-// Simulate a project site locally. All HTTP responses are intercepted.
+// Simulate both Pages hosts locally. All HTTP responses are intercepted.
+const custom='https://ridethedip.com/'
 const project='https://example.github.io/ride-the-dip/'
 const mobile={width:390,height:844},desktop={width:1280,height:720}
 ;(async()=>{
@@ -23,11 +24,15 @@ const mobile={width:390,height:844},desktop={width:1280,height:720}
   await page.route('https://**/*',r=>{
    const u=r.request().url()
    requests.push(u)
-   if(u===project)return r.fulfill({path:html,contentType:'text/html'})
+   if(u===project||u===custom)return r.fulfill({path:html,contentType:'text/html'})
    return r.fulfill({status:200,headers:{'access-control-allow-origin':'*'},contentType:'application/json',body:'[]'})
   })
  }
  const page=await browser.newPage({viewport:desktop});await setup(page)
+ await page.goto(custom)
+ await page.waitForSelector('#play:enabled',{timeout:25000})
+ assert.deepEqual(await page.evaluate(()=>window.csp),[])
+ console.log('Custom domain launch passed with intercepted network')
  await page.goto(project)
  await page.waitForSelector('#play:enabled',{timeout:25000})
  await page.waitForFunction(()=>document.querySelector('#chartRider').style.transform.length>0)

@@ -1,5 +1,8 @@
 {
   "name": "ride-the-dip",
+  "description": "A downhill bike race on Bitcoin’s rolling 24-hour price chart.",
+  "homepage": "https://ridethedip.com/",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "engines": {

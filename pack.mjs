@@ -7,7 +7,8 @@ const bytes=file=>fs.readFileSync(file).toString('base64')
 const read=file=>fs.readFileSync(file,'utf8').replace(/\r\n?/g,'\n')
 const hash=text=>"'sha256-"+createHash('sha256').update(text).digest('base64')+"'"
 const fonts=['@fontsource/anton/files/anton-latin-400-normal','@fontsource/archivo-black/files/archivo-black-latin-400-normal','@fontsource-variable/inter/files/inter-latin-wght-normal']
-const legal=['three','@fontsource/anton','@fontsource/archivo-black','@fontsource-variable/inter'].map(pkg=>read('node_modules/'+pkg+'/LICENSE')).join('\n')
+const notices=['three','@fontsource/anton','@fontsource/archivo-black','@fontsource-variable/inter'].map(pkg=>read('node_modules/'+pkg+'/LICENSE'))
+const legal=['Ride the Dip',read('LICENSE'),'The project license excludes the portrait photographs and third-party assets. The bundled library and font notices follow.',...notices].join('\n')
 const bundled=await build({entryPoints:['main.js'],loader:{'.jpg':'dataurl','.webp':'dataurl'},bundle:true,write:false,format:'iife',minify:true,legalComments:'none',target:'es2020'})
 const code=bundled.outputFiles[0].text.replace(/<\/script/gi,'<\\/script')
 let css=read('style.css')

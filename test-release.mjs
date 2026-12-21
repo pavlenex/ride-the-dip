@@ -18,7 +18,7 @@ assert.deepEqual(scoreRows('invalid'),[])
 const score={id:'test',time:120,handle:'sample_rider',points:50,end}
 assert.deepEqual(scoreRows([score,{...score,end:NaN}]),[score])
 assert.equal(shareURL('https://example.github.io/ride-the-dip/index.html?code=drop#ignore'),'https://example.github.io/ride-the-dip/')
-assert.equal(shareURL('https://example.org/'),'https://example.org/')
+assert.equal(shareURL('https://ridethedip.com/index.html?code=drop#ignore'),'https://ridethedip.com/')
 assert.equal(shareURL('file:///index.html'),null)
 assert.equal(shareURL('http://127.0.0.1:4173/'),null)
 console.log('Course, score validation and share links passed')
@@ -57,12 +57,23 @@ try{
  await assert.rejects(loadSnapshot(seed),/too large/)
 }finally{Date.now=clock;globalThis.fetch=original}
 
-assert.deepEqual(readdirSync('docs').sort(),['.nojekyll','index.html'])
+// Forks can serve the same build from a project path without a custom domain.
+const files=readdirSync('docs',{withFileTypes:true})
+assert.ok(files.every(entry=>entry.isFile()),'Only regular files belong in docs')
+const names=files.map(entry=>entry.name)
+assert.deepEqual(names.filter(name=>name!=='CNAME').sort(),['.nojekyll','index.html'])
+if(names.includes('CNAME')){
+ const domain=readFileSync('docs/CNAME','utf8').trim()
+ assert.ok(domain.length<=253 && domain.includes('.') && domain.split('.').every(label=>
+  /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label)
+ ),'CNAME must contain one hostname without a protocol, port or path')
+}
 const page=readFileSync('docs/index.html','utf8')
+assert.ok(page.includes(readFileSync('LICENSE','utf8').replace(/\r\n?/g,'\n')),'Missing project license')
 const policy=page.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)?.[1]
 assert.ok(policy&&page.indexOf(policy)<page.indexOf('<style>'))
 assert.doesNotMatch(policy,/unsafe-inline|unsafe-eval/)
-assert.doesNotMatch(page,/<script\s+src=|\sstyle="|data-shared-board="yes"|\/Users\/p\//)
+assert.doesNotMatch(page,/<script\s+src=|\sstyle="|data-shared-board="yes"|\/(?:Users|home)\/[^/\s]+\//)
 for(const kind of ['script','style']){
  const value=page.split('<'+kind+'>')[1].split('</'+kind+'>')[0]
  const digest=createHash('sha256').update(value).digest('base64')

@@ -4298,6 +4298,30 @@ BTC `+S+"% in 24h. Can you beat my run? #RideTheDip");let T=ku(location.href);re
  <button class="action" id="resume">RESUME</button><button class="link" id="again">Restart ride</button><button class="link" id="back">Price chart</button>`)}function Qg(i){Sa=!0,cd.finish(i,$e)}function xr(i){if(fi&&St==="ride"&&i!=="back"&&!Sa){let e=Ca.querySelector("p");e&&(e.textContent="Graphics interrupted. Wait for recovery or return to the price chart to try again.");return}if(mn.close(),St!=="ride"){pi&&(Ta=!0,Aa(pi),pi=null);return}i==="back"||Sa&&i!=="again"?Kg():i==="again"?jt.launch(!0):jt.resume()}mn.oncancel=i=>{i.preventDefault(),xr()};mn.onclick=i=>{rd(mn,i)&&xr()};Le("play").onclick=ul;Le("dismiss").onclick=()=>xr();Ca.onclick=i=>{i.target.id==="begin"?ul():["again","back","resume"].includes(i.target.id)&&xr(i.target.id)};addEventListener("keydown",i=>{if(!(i.repeat||i.target.matches("input,textarea"))){if(St==="zoom"&&(i.code==="Enter"||i.code==="Space")){i.preventDefault(),dl(!0);return}St==="ride"&&mn.open&&i.code==="KeyR"&&(i.preventDefault(),xr("again")),i.code==="KeyM"&&Le("sound").click(),i.code==="KeyF"&&Le("full").click(),St==="menu"&&!mn.open&&!mi.open&&["Enter","Space"].includes(i.code)&&document.activeElement.tagName!=="BUTTON"&&(i.preventDefault(),ul())}});})();
 </script>
 <!--
+Ride the Dip
+MIT License
+
+Copyright (c) 2026 Pavlenex and Ride the Dip contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+The project license excludes the portrait photographs and third-party assets. The bundled library and font notices follow.
 The MIT License
 
 Copyright © 2010-2025 three.js authors
