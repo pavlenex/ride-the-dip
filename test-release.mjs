@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict'
+import {readFileSync,readdirSync} from 'node:fs'
+import {createHash} from 'node:crypto'
+import {loadSnapshot,validSnapshot} from './feeds.js'
+import {scoreRows,shareURL} from './score-data.js'
+const seed=JSON.parse(readFileSync('course.json','utf8'))
+const {end,prices,blocks}=seed
+assert.ok(validSnapshot(seed,end))
+assert.ok(!validSnapshot({...seed,end:end+9000},end))
+for(const bad of [null,{},[],[null],Array(331).fill(blocks[0]),[['height',...blocks[0].slice(1)]],[[...blocks[0].slice(0,3),'bogus']],[[blocks[0][0],end,{},blocks[0][3]]]]){
+ assert.equal(validSnapshot({...seed,blocks:bad},end),false)
+}
+for(const bad of [null,[null],[],[...prices,[end,NaN]],[[0,0],...prices],prices.slice().reverse(),[...prices,[end,-1]]]){
+ assert.equal(validSnapshot({...seed,prices:bad},end),false)
+}
+assert.deepEqual(scoreRows([{},null,2,{id:'a',handle:'invalid handle'}]),[])
+assert.deepEqual(scoreRows('invalid'),[])
+const score={id:'test',time:120,handle:'sample_rider',points:50,end}
+assert.deepEqual(scoreRows([score,{...score,end:NaN}]),[score])
+assert.equal(shareURL('https://example.github.io/ride-the-dip/index.html?code=drop#ignore'),'https://example.github.io/ride-the-dip/')
+assert.equal(shareURL('https://example.org/'),'https://example.org/')
+assert.equal(shareURL('file:///index.html'),null)
+assert.equal(shareURL('http://127.0.0.1:4173/'),null)
+console.log('Course, score validation and share links passed')
+
+const original=globalThis.fetch,clock=Date.now
+const rows=prices.map(([t,p])=>[t-300,0,0,0,p])
+const history=blocks.concat([[blocks.at(-1)[0]-1,end-86500,'Unknown','0'.repeat(64)]])
+let fallback=false,missing=false,calls=0
+try{
+ Date.now=()=>end*1000
+ globalThis.fetch=async(url,opts)=>{
+  assert.equal(opts.credentials,'omit');assert.equal(opts.redirect,'error')
+  const u=new URL(url)
+  if(u.host==='api.exchange.coinbase.com')return Response.json(fallback?[]:rows.slice().reverse())
+  if(u.host==='api.kraken.com')return Response.json({result:{XXBTZUSD:rows}})
+  assert.equal(u.host,'mempool.space')
+  const h=Number(u.pathname.split('/').at(-1))||history[0][0]
+  const start=history[0][0]-h
+  calls++
+  const page=history.slice(start,start+15).map(([height,timestamp,name,id])=>({height,timestamp,id,extras:{pool:{name}}}))
+  if(missing&&start===0)page[1].height-=3
+  return Response.json(page)
+ }
+ const cold=await loadSnapshot({blocks:[]})
+ assert.deepEqual(cold.blocks,blocks)
+ assert.equal(cold.prices.at(-1)[1],prices.at(-1)[1])
+ const initialRequests=calls
+ calls=0;fallback=true
+ const warm=await loadSnapshot(seed)
+ assert.deepEqual(warm,cold)
+ assert.ok(calls<initialRequests)
+ console.log('Fresh and cached histories agree, block requests',initialRequests,'to',calls)
+ missing=true
+ await assert.rejects(loadSnapshot(seed),/Incomplete block data/)
+ globalThis.fetch=async()=>new Response('x'.repeat(1024*1024+1))
+ await assert.rejects(loadSnapshot(seed),/too large/)
+}finally{Date.now=clock;globalThis.fetch=original}
+
+assert.deepEqual(readdirSync('docs').sort(),['.nojekyll','index.html'])
+const page=readFileSync('docs/index.html','utf8')
+const policy=page.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)?.[1]
+assert.ok(policy&&page.indexOf(policy)<page.indexOf('<style>'))
+assert.doesNotMatch(policy,/unsafe-inline|unsafe-eval/)
+assert.doesNotMatch(page,/<script\s+src=|\sstyle="|data-shared-board="yes"|\/Users\/p\//)
+for(const kind of ['script','style']){
+ const value=page.split('<'+kind+'>')[1].split('</'+kind+'>')[0]
+ const digest=createHash('sha256').update(value).digest('base64')
+ assert.ok(policy.includes(kind+"-src 'sha256-"+digest+"'"))
+}
+console.log('Pages content, security policy hashes and offline assets passed')

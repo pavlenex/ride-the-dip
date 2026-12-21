@@ -1,0 +1,78 @@
+const {chromium}=require('playwright')
+const path=require('path'),{pathToFileURL}=require('node:url'),assert=require('node:assert/strict')
+const html=path.resolve('docs/index.html')
+// Simulate a project site locally. All HTTP responses are intercepted.
+const project='https://example.github.io/ride-the-dip/'
+const mobile={width:390,height:844},desktop={width:1280,height:720}
+;(async()=>{
+ const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']})
+ const errors=[],requests=[]
+ try{
+ const setup=async page=>{
+  page.setDefaultTimeout(120000)
+  page.on('pageerror',e=>{errors.push(e.message);console.log('Error',e.message)})
+  page.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.log(m.text())}})
+  await page.addInitScript(()=>{
+   window.csp=[]
+   addEventListener('securitypolicyviolation',e=>window.csp.push([e.violatedDirective,e.blockedURI]))
+   if(location.protocol==='https:'){
+    localStorage.setItem('br3:/ride-the-dip/:saved',JSON.stringify({end:99999999999,blocks:[[1]],prices:[null]}))
+    localStorage.setItem('br3:/ride-the-dip/:ridesV1',JSON.stringify([null,{},false]))
+   }
+  })
+  await page.route('https://**/*',r=>{
+   const u=r.request().url()
+   requests.push(u)
+   if(u===project)return r.fulfill({path:html,contentType:'text/html'})
+   return r.fulfill({status:200,headers:{'access-control-allow-origin':'*'},contentType:'application/json',body:'[]'})
+  })
+ }
+ const page=await browser.newPage({viewport:desktop});await setup(page)
+ await page.goto(project)
+ await page.waitForSelector('#play:enabled',{timeout:25000})
+ await page.waitForFunction(()=>document.querySelector('#chartRider').style.transform.length>0)
+ console.log('Initial',await page.innerText('#price'),await page.evaluate(()=>window.csp))
+ assert.equal(await page.locator('#forecast span').innerText(),'Rain')
+ await page.click('#board');assert.match(await page.innerText('#rankList'),/No rides yet/)
+ await page.click('#return');await page.click('#settings');await page.click('#details')
+ assert.equal(await page.locator('#ledger a').count(),134)
+ await page.click('#dismiss');await page.click('#settings');await page.click('#faces')
+ assert.match(await page.innerText('#faceList'),/Christine Lagarde/)
+ await page.click('#facesDone');await page.click('#play')
+ await page.waitForSelector('body.race #tips')
+ await page.keyboard.down('w');await page.keyboard.press('Space');await page.waitForTimeout(450)
+ await page.keyboard.up('w')
+ await page.waitForFunction(()=>Number(document.getElementById('speed').textContent)>40)
+ await page.keyboard.press('Escape');await page.waitForSelector('#resume')
+ const extension=await page.evaluate(()=>{
+  const gl=document.querySelector('#view').getContext('webgl2')
+  window.ext=gl.getExtension('WEBGL_lose_context')
+  window.ext?.loseContext()
+  return !!window.ext
+ })
+ if(extension){
+  await page.waitForFunction(()=>document.querySelector('#view').getContext('webgl2').isContextLost())
+  await page.waitForTimeout(300)
+  await page.evaluate(()=>window.ext.restoreContext())
+  await page.waitForFunction(()=>!document.querySelector('#view').getContext('webgl2').isContextLost())
+ }
+ await page.click('#resume')
+ await page.waitForTimeout(700)
+ await page.keyboard.press('Escape');await page.click('#back')
+ await page.waitForSelector('body.menu #play')
+ assert.deepEqual(await page.evaluate(()=>window.csp),[])
+ console.log('Static project, fallback data, portraits, race, pause, return, GPU restore',extension)
+ await page.close()
+ const phone=await browser.newPage({hasTouch:true,isMobile:true,viewport:mobile});await setup(phone)
+ await phone.goto(pathToFileURL(html).href)
+ await phone.waitForSelector('#play:enabled')
+ await phone.tap('#play');await phone.tap('#skip')
+ await phone.waitForSelector('body.race #tips')
+ await phone.tap('[data-k="Space"]');await phone.tap('#pauseBtn')
+ await phone.tap('#back')
+ assert.deepEqual(await phone.evaluate(()=>window.csp),[])
+ assert.equal(requests.some(s=>s.includes('ride-api')),false)
+ assert.deepEqual(errors,[])
+ console.log('Phone file launch, touch jump, pause, return. No CSP or API errors.')
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})
