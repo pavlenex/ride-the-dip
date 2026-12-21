@@ -28,7 +28,7 @@ assert.equal(html.match(/<script\b/gi)?.length,1)
 const compressed=gzipSync(html,{level:9}).length
 assert.ok(compressed<425*1024,'Static build exceeded 425 KiB compressed')
 if(process.argv.includes('--check')){
- assert.ok(read('docs/index.html')===html,'Run npm run build and commit docs/index.html')
+ assert.ok(fs.existsSync('docs/index.html')&&read('docs/index.html')===html,'Run npm run build to refresh docs/index.html')
  assert.ok(fs.existsSync('docs/.nojekyll'))
 }else{
  fs.mkdirSync('docs',{recursive:true})

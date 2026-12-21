@@ -38,7 +38,7 @@ The previous refresh read entire JSON responses and could keep making requests a
 
 ### 06 · JS-SUPPLY-001 · Build provenance · Mitigated
 
-[package-lock.json](package-lock.json) locks the dependencies. [The checks workflow](.github/workflows/checks.yml) pins action revisions and requests read-only repository access. The build uses no application secrets. The local npm advisory check reported zero known vulnerabilities at review time. Recheck on each dependency update. Protect the main branch and review generated artifacts before publishing.
+[package-lock.json](package-lock.json) locks the dependencies. [The checks workflow](.github/workflows/checks.yml) pins action revisions. The build uses read-only repository access and no application secrets. Pull requests run checks. Only a successful push or manual run on `main` can publish the tested site. A separate job receives Pages and identity token permissions and runs the deployment action without checking out the code. Protect the main branch and restrict the `github-pages` environment to `main`.
 
 ### 07 · Privacy and public assets · Operational
 

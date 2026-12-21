@@ -1,6 +1,6 @@
 # Ride the Dip player guide
 
-**Play locally** by opening [docs/index.html](docs/index.html) in a browser with WebGL 2. The HTML includes the game, portraits, fonts and a saved course. You can ride without an internet connection. Live refresh and posting a score to X require a connection.
+**Play locally** by following the [build steps](CONTRIBUTING.md#build-and-test) and opening `docs/index.html` in a browser with WebGL 2. The HTML includes the game, portraits, fonts and a saved course. You can ride without an internet connection. Live refresh and posting a score to X require a connection.
 
 ## Ride
 

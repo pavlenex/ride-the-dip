@@ -14,7 +14,7 @@ Use Node.js 24 and npm at the repository root. The browser test uses an installe
     npm run test:browser
     npm audit --audit-level=high
 
-Commit the regenerated `docs/index.html` with source changes. The read-only workflow in `.github/workflows/checks.yml` checks the committed page against a fresh build. It runs the game, release, server and browser tests. The workflow has no publishing credentials. Enable required checks on pull requests in the GitHub repository if you want to block merges on failures.
+Commit your source changes. Git ignores the generated `docs/index.html`. Open that file to play locally and run `npm run build` again after edits.
 
 - `npm test` covers steering, jumps, cadence, weather, exact elevation, pickups, penalties and the Quantum Hand.
 - `npm run test:release` checks the static artifact, hashes, share links, malformed data, price fallback and cached block history.
@@ -22,11 +22,13 @@ Commit the regenerated `docs/index.html` with source changes. The read-only work
 - `npm run test:browser` checks launch, offline fallback, desktop and touch controls, menu, scoreboard, graphics recovery when supported, and browser policy violations.
 - `npm run check` verifies build reproducibility and runs all tests except the separate Chrome check.
 
-For a rollback, revert the release commit including its generated page, run the checks and publish that revision. If changing the fallback snapshot, update the fixture expectations in the simulation and browser tests.
+If changing the fallback snapshot, update the fixture expectations in the simulation and browser tests.
 
-## Hosting a fork
+## GitHub Pages
 
-Open [docs/index.html](docs/index.html) to play locally. To host a fork on GitHub Pages, remove the upstream [docs/CNAME](docs/CNAME) or replace its contents with a domain you control before enabling Pages. Publish from `main` and `/docs`. Keep `.nojekyll` in place. See [GitHub Pages publishing sources](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site).
+In **Settings → Pages → Build and deployment**, select **GitHub Actions** as the [publishing source](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site). Set the [custom domain](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site) there if needed. Forks can use their default Pages URL. GitHub ignores repository CNAME files for this publishing method.
+
+[Game checks](.github/workflows/checks.yml) builds and tests every pull request, including Dependabot updates. A push to `main` repeats the checks, uploads the tested `docs/` folder and deploys it with a separate job. Only this job has permission to publish. To redeploy, choose **Actions → Game checks → Run workflow** on `main`. To roll back, revert the change on `main` and let the same checks run.
 
 The static version saves scores on the device and opens an editable X share draft. Review the [asset credits](CREDITS.md) before redistributing the build. Use the [security policy](SECURITY.md) for private reports.
 

@@ -1,4 +1,3 @@
 * text=auto eol=lf
 *.webp binary
 *.jpg binary
-docs/index.html -diff linguist-generated=true
