@@ -22,11 +22,15 @@ const end=now,data=snapshot(end),start={version:rulesVersion,courseId:courseId(e
 const ticket=async()=>await (await request('start',start)).json()
 try{
  assert.equal((await request('scores',null,origin,'OPTIONS')).status,204)
- assert.equal((await request('scores')).headers.get('access-control-allow-origin'),origin)
  assert.equal((await request('start',start,'https://example.org')).status,403)
  assert.equal((await request('course')).status,503)
- assert.equal((await get())[0].rules_version,1)
- assert.equal((await get('today')).length,0)
+ // Make a migrated run outrank every current ride, even in date-filtered views.
+ assert.equal(db.prepare("SELECT rules_version FROM runs WHERE id='old'").get().rules_version,1)
+ db.prepare("UPDATE runs SET points=99000,created_at=? WHERE id='old'").run(now)
+ for(const period of ['all','today','week','unranked'])assert.deepEqual(await get(period),[])
+ const all=await request('scores')
+ assert.equal(all.headers.get('access-control-allow-origin'),origin)
+ assert.deepEqual((await all.json()).scores,[])
  const offset=fixture(origin)
  try{
   const ahead=snapshot(end+15)
@@ -40,7 +44,7 @@ try{
  assert.deepEqual(await current(env.DB),firstCourse)
  assert.equal(db.prepare(seedSQL(data)).run().changes,0)
  assert.throws(()=>seedSQL(snapshot(end-1800)),/fresh/)
- assert.equal((await get()).length,1)
+ assert.equal((await get()).length,0)
  await refresh(env.DB,async(prev,options)=>{
   assert.deepEqual(prev,firstCourse)
   assert.equal(options.scheduled,true)
@@ -71,7 +75,7 @@ try{
  assert.equal((await send({...run,handle:'other'})).status,409)
  assert.equal((await (await send(run)).json()).handle,'sample_rider')
  const rows=await get()
- assert.equal(rows.length,2)
+ assert.equal(rows.length,1)
  assert.equal(rows[0].id,first.id)
  assert.ok(!JSON.stringify(rows).includes(run.id))
  const starts=await Promise.all(Array.from({length:56},ticket))
@@ -79,7 +83,9 @@ try{
  for(const t of starts.slice(0,55))assert.equal((await send({...run,...t,time:131})).status,200)
  const low=await (await send({...run,...starts[55],time:179})).json()
  assert.equal(low.rank,57)
- assert.equal((await get()).length,50)
+ const top=await get()
+ assert.equal(top.length,50)
+ assert.ok(top.every(row=>row.rules_version===rulesVersion))
  db.prepare('UPDATE runs SET hidden=1 WHERE id=?').run(first.id)
  now+=31
  assert.equal((await send(run)).status,409)
@@ -101,10 +107,10 @@ try{
  assert.equal((await send({...old,points:700000,time:33,passed:0})).status,400)
  assert.equal((await send({...old,handle:'first_rider'})).status,200)
  assert.equal((await send({...old,handle:'other'})).status,409)
- assert.equal((await get('unranked')).length,1)
- assert.equal((await get('unranked'))[0].points,27700)
- assert.equal((await get('unranked'))[0].handle,'first_rider')
- for(const p of ['all','week','today'])assert.ok(!(await get(p)).some(r=>r.id===fallback.id))
+ assert.equal(db.prepare('SELECT points FROM runs WHERE id=?').get(fallback.id).points,27700)
+ for(const p of ['all','week','today','unranked']){
+  assert.ok(!(await get(p)).some(r=>r.id===fallback.id||r.id==='old'))
+ }
  const rider='d'.repeat(32)
  const ranked={...run,...await ticket(),rider}
  const practice={...ranked,id:'b'.repeat(32),unranked:true,points:4400,coins:4}
@@ -113,6 +119,7 @@ try{
  const unranked=await (await send(practice)).json()
  assert.equal(unranked.ranked,false)
  assert.equal(unranked.best,4400)
+ assert.deepEqual((await get('unranked')).map(r=>r.id),[unranked.id])
  assert.equal((await send({...practice,points:4500})).status,400)
  assert.equal((await send({...practice,rider:'e'.repeat(32)})).status,409)
  now+=180
@@ -126,7 +133,7 @@ try{
  db.prepare('UPDATE runs SET hidden=1 WHERE id=?').run(unranked.id)
  assert.equal((await (await send(ranked)).json()).best,4000)
  assert.equal((await send(practice)).status,409)
- console.log('Legacy retry, separate unranked results and private highest score passed')
+ console.log('Private legacy records, current ranks, unranked results and personal bests passed')
  const c=course(data),s=initialRide()
  s.spd=launchSpeed
  const trace=[4,120*64+16+4,137*64+32+4]

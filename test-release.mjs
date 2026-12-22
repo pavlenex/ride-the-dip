@@ -3,6 +3,7 @@ import {readFileSync,readdirSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {recordBest,recordPoints,clearLegacyTimes,outbox} from './local-runs.js'
 import {course} from './course.js'
+import {rulesVersion} from './rules.js'
 import {loadSnapshot,validSnapshot} from './feeds.js'
 import {scoreRows,shareURL} from './score-data.js'
 const seed=JSON.parse(readFileSync('course.json','utf8'))
@@ -44,6 +45,10 @@ assert.deepEqual(scoreRows([{},null,2,{id:'a',handle:'invalid handle'}]),[])
 assert.deepEqual(scoreRows('invalid'),[])
 const score={id:'test',time:120,handle:'sample_rider',points:50,end}
 assert.deepEqual(scoreRows([score,{...score,end:NaN}]),[score])
+const current={...score,rules_version:rulesVersion},practice={...score,rules_version:0}
+const mixed=[{...score,rules_version:1,points:99000},score,current,practice]
+assert.deepEqual(scoreRows(mixed,rulesVersion),[current])
+assert.deepEqual(scoreRows(mixed,0),[practice])
 assert.equal(shareURL('https://example.github.io/ride-the-dip/index.html?code=drop#ignore'),'https://example.github.io/ride-the-dip/')
 assert.equal(shareURL('https://ridethedip.com/index.html?code=drop#ignore'),'https://ridethedip.com/')
 assert.equal(shareURL('file:///index.html'),null)

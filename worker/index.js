@@ -3,8 +3,11 @@ import {rulesVersion,validId,validSummary,validBreakdown,maxAge,courseId,coinLim
 import {authorize,current,issue,refresh} from './courses.js'
 
 const order=' ORDER BY points DESC,time ASC,end DESC,id LIMIT 50'
-const rankings='SELECT id,handle,points,time,end,rules_version FROM runs WHERE hidden=0'
-const rank='SELECT count(*)+1 AS rank FROM runs WHERE hidden=0 AND rules_version>0 AND (points>? OR (points=? AND (time<? OR (time=? AND (end>? OR (end=? AND id<?))))))'
+// The finish rank and the top 50 must count the same eligible runs.
+const ranked='hidden=0 AND rules_version='+rulesVersion
+const unranked="hidden=0 AND rules_version=0 AND course_id NOT LIKE 'legacy-%'"
+const rankings='SELECT id,handle,points,time,end,rules_version FROM runs WHERE '
+const rank='SELECT count(*)+1 AS rank FROM runs WHERE '+ranked+' AND (points>? OR (points=? AND (time<? OR (time=? AND (end>? OR (end=? AND id<?))))))'
 const insert=`INSERT OR IGNORE INTO runs
  (receipt,handle,points,time,end,passed,total,created_at,course_id,rules_version,flips,coins,hops,escaped,lost,alt_hits,ped_hits,rider)
  VALUES (?,?,?,?,?,?,?,unixepoch(),?,?,?,?,?,?,?,?,?,?) RETURNING id,handle`
@@ -17,7 +20,7 @@ async function list(env,period,now){
  if(!entries){entries=new Map();cache.set(env,entries)}
  const hit=entries.get(period)
  if(hit?.since===since&&hit.until>now)return hit.results
- const group=period==='unranked'?' AND rules_version=0':' AND rules_version>0'
+ const group=period==='unranked'?unranked:ranked
  const stmt=env.DB.prepare(rankings+group+(since?' AND created_at>=?':'')+order)
  const {results}=await (since?stmt.bind(since):stmt).all()
  if(cache.get(env)===entries)entries.set(period,{until:now+30,since,results})
@@ -45,7 +48,7 @@ async function save(env,s){
    cache.delete(env)
   }
  }
- const result={id:row.id,handle:row.handle,ranked:s.version!==0}
+ const result={id:row.id,handle:row.handle,ranked:s.version===rulesVersion}
  if(result.ranked){
   const {rank:position}=await db.prepare(rank).bind(s.points,s.points,s.time,s.time,s.end,s.end,row.id).first()
   result.rank=position
@@ -56,8 +59,8 @@ async function save(env,s){
  }
  return result
 }
-// Old open tabs know only the seven original fields. Keep those scores
-// outside the ranked queries. A malformed modern request cannot fall back here.
+// Preserve retries from old tabs privately. Only the original seven-field
+// format is accepted here, and its course ID excludes it from both lists.
 function legacy(s,now){
  if(!validSummary(s,now)||Object.keys(s).some(k=>!['id','end','points','time','total','passed','handle'].includes(k)))return null
  const ceiling=s.passed*200+coinLimit(s.total)*100+Math.ceil(s.time/.72)*400+500

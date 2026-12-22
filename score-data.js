@@ -1,7 +1,7 @@
 export const validHandle=h=>typeof h==='string'&&/^[A-Za-z0-9_]{1,15}$/.test(h)
-export function scoreRows(raw){
+export function scoreRows(raw,version){
  if(!Array.isArray(raw))return []
- return raw.slice(0,200).filter(r=>r&&typeof r.id==='string'&&r.id.length<=64&&
+ return raw.slice(0,200).filter(r=>r&&(version===undefined||r.rules_version===version)&&typeof r.id==='string'&&r.id.length<=64&&
   (r.handle===''||validHandle(r.handle))&&Number.isInteger(r.end)&&
   r.end>=1231006505&&r.end<1e11&&Number.isFinite(r.time)&&r.time>0&&r.time<86400&&
   Number.isInteger(r.points)&&r.points>=0&&r.points<=700000)

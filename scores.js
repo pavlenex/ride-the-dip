@@ -261,7 +261,8 @@ export function scoreboard({show,formatTime,notify=()=>{}}){
    if(fromFinish&&entry.unranked&&period!=='unranked'){period='unranked';return render()}
    const data=await api(period==='all'?'scores':'scores?period='+period)
    if(!Array.isArray(data?.scores))throw Error('Invalid response')
-   rows=scoreRows(data.scores)
+   const version=period==='unranked'?0:rulesVersion
+   rows=scoreRows(data.scores,worker?version:undefined)
   }catch{
    if(v!==view||!list.isConnected)return
    list.textContent='Couldn’t load the leaderboard. '
@@ -280,12 +281,12 @@ export function scoreboard({show,formatTime,notify=()=>{}}){
    if(s.handle&&validHandle(s.handle)){
     name.textContent='@'+s.handle
    }else name.textContent='Rider '+s.id.slice(-5).toUpperCase()
-   const sub=document.createElement('small');sub.textContent=date(s.end).slice(0,6)+' · '+when(s.end)+' UTC'+(s.rules_version===1?' · legacy':'');name.append(sub)
+   const sub=document.createElement('small');sub.textContent=date(s.end).slice(0,6)+' · '+when(s.end)+' UTC';name.append(sub)
    time.textContent=formatTime(s.time);pts.textContent=fmt(s.points);list.append(el)
   })
   $('boardBest').textContent='Personal best · '+fmt(recordPoints())+' pts'
   if(period==='unranked'){
-   note.textContent='Older games and rides that couldn’t be verified appear here. Handles are unverified.'
+   note.textContent='Practice rides count toward personal bests. Handles are unverified.'
    return
   }
   note.textContent='Top 50 runs across all courses. Fastest time breaks ties. '+(auth?'Riders sign in with X.':worker?'Periods start at midnight UTC. Handles are unverified.':'Handles are self-reported.')
