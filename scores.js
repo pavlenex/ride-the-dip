@@ -100,13 +100,15 @@ export function scoreboard({show,formatTime,notify=()=>{}}){
  }
  function results(){
   const s=stat,c=track,old=recordBest(c.key,s.time),best=s.time<=old
+  const penalties=[[s.altHits,'altcoin'],[s.pedHits,'pedestrian']].filter(([n])=>n>0)
+   .map(([n,label])=>n+' '+label+(n===1?'':'s')).join(' · ')
   show(`<h2>Finish!</h2>
    <div class="finalStats"><div><b>${fmt(s.score)}</b> PTS<small id="pointBest">PERSONAL BEST ${fmt(recordPoints(s.score))}</small></div><div>${formatTime(s.time)}<small>${best?'COURSE BEST':'BEST TIME '+formatTime(old)}</small></div></div>
    <div class="row"><b>Blocks cleared</b><strong>${s.passed} / ${s.next}</strong></div>
    <div class="row"><b>Top speed</b><strong>${Math.round(s.top*3.6)} km/h</strong></div>
    <div class="row"><b>BTC / Flips / Wipeouts</b><strong>${s.coins} / ${s.flips} / ${s.hits}</strong></div>
    ${s.escape?`<div class="row"><b>Quantum Hand</b><strong>${s.escape===1?'Escaped  +500':'Caught'}</strong></div>`:''}
-   ${s.altHits+s.pedHits?`<div class="row"><b>Penalties</b><span>${s.altHits} altcoin${s.altHits===1?'':'s'} · ${s.pedHits} pedestrian${s.pedHits===1?'':'s'}</span><strong>${s.lost?'−'+fmt(s.lost):0} pts</strong></div>`:''}
+   ${penalties?`<div class="row"><b>Penalties</b><span>${penalties}</span><strong>${s.lost?'−'+fmt(s.lost):0} pts</strong></div>`:''}
    <div id="placement" hidden></div><div id="register"></div>
    <div class="shareRow"><a target="_blank" rel="noopener noreferrer" id="share">${glyph} Share on X</a><button id="showStandings"><svg><use href="#trophy"/></svg>Scoreboard</button></div>
    <button class="action" id="again">RIDE AGAIN</button><button class="link" id="back">Price chart</button>`)

@@ -62,6 +62,7 @@ body.counting #hud>:not(#guide,#pauseBtn){display:none}
 dialog{border:none;border-radius:18px;padding:34px 36px;width:min(500px,94vw);max-height:90dvh;color:var(--black);background:var(--paper);box-shadow:0 18px 120px #12170955;touch-action:pan-y;overscroll-behavior:contain}
 dialog::backdrop{background:#111b17a1;backdrop-filter:blur(6px)}
 #dismiss,#hideOptions{position:absolute;top:20px;right:20px;width:36px;height:36px;z-index:1}
+dialog h2[tabindex="-1"]:focus{outline:none}
 dialog h2{text-transform:uppercase;font-size:42px;margin-bottom:20px;letter-spacing:-.02em}
 dialog p{font-size:14px;line-height:1.58;color:#555b56}
 dialog .action{font-size:23px;min-width:95%;margin:18px auto 8px;display:flex}
@@ -220,10 +221,19 @@ body:not(.menu) #lobby *{pointer-events:none}
 @media(max-width:550px) and (max-height:650px){.title{top:max(54px,11%)}#price{font-size:min(9.2vh,15vw)}.ticker{font-size:min(4.9vw,17px)}.startArea{bottom:7.5%}}
 @media(max-width:550px) and (max-height:440px){.brand h1{display:none}.title{top:4%}.ticker{font-size:min(3.35vw,15px)}#price{font-size:11vh}}
 .finalStats{display:flex;justify-content:space-between;align-items:center;gap:12px;font:italic 18px Anton;color:var(--orange);margin:6px 0 10px}
-.finalStats b{font:400 clamp(42px,7vh,66px) Anton;transform:skew(-9deg);display:inline-block;line-height:1.1}
+.finalStats b{font:400 clamp(36px,min(7vh,13vw),66px) Anton;transform:skew(-9deg);display:inline-block;line-height:1.1}
 .finalStats div:last-child{font:400 clamp(25px,4.4vh,36px) Anton;color:#202624;text-align:right}
 .finalStats small{font:750 10px Inter;display:block;letter-spacing:.08em}
 #register{padding:14px 0 10px}
+.finalStats~.row strong{white-space:nowrap}
+@media(max-height:680px){
+ #modal:has(.finalStats){padding-block:20px}
+ #inside:has(.finalStats) h2{margin-bottom:8px}
+ .finalStats~.row{padding:6px 0;font-size:13px}
+ #register{padding:8px 0 0}
+ .finalStats~.action{margin-top:10px}
+ .finalStats~.link{margin-top:10px}
+}
 #claim,.shareRow{display:flex;gap:8px;align-items:center}
 #claim label{display:flex;align-items:center;border:1px solid #babdb5;background:white;color:#646760;flex:1;min-width:0;padding:9px 11px;border-radius:7px}
 #handle{font:600 15px Inter;min-width:0;width:100%;background:none;border:none;padding:0 2px;user-select:text;touch-action:auto}
