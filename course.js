@@ -2,6 +2,7 @@ import {loadSnapshot,validSnapshot} from './feeds.js'
 import seed from './course.json' with {type:'json'}
 import {hazardLayout,placeDrink,biggestDip} from './hazards.js'
 export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), lerp=(a,b,t)=>a+(b-a)*t
+export const laneX=[-3.45,-1.7,0,1.7,3.45]
 export const rand = (s=713) => () => ((s=Math.imul(1664525,s)+1013904223|0)>>>0)/4294967296;
 export const cash=(v,d=0)=>'$'+v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d})
 export const when=t=>new Date(t*1000).toISOString().slice(11,16)
@@ -106,7 +107,7 @@ export function course({prices,blocks,end}){
  const obstacles=[...blocks].reverse().map(([id,time,pool,hash],i)=>{
   const random=rand(id*31471)
   const d=65+(length-110)*(i/Math.max(1,blocks.length-1))
-  const x=([-3.45,-1.7,0,1.7,3.45])[Math.floor(random()*5)]
+  const x=laneX[Math.floor(random()*laneX.length)]
   return {id,time,pool,hash,d,x,i}
  })
  const packs=[]

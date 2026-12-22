@@ -139,23 +139,35 @@ kbd{display:inline-flex;justify-content:center;align-items:center;border:1.4px s
 .deduction #loss{display:block;animation:lossPop .22s ease-out}
 .deduction #score{color:#ff96a4}
 @keyframes lossPop{from{transform:translateY(8px) scale(.86)}to{transform:translateY(0) scale(1)}}
-#touch{display:none}
-@media(pointer:coarse),(max-width:720px){
- #guide{right:calc(3% + 44px);font-size:clamp(9px,2.6vw,12px)}
+#touch,#steer,.touchHelp{display:none}
+@media(pointer:coarse){
+ .keyboardHelp{display:none}
+ .touchHelp{display:block}
+}
+@media(any-pointer:coarse),(max-width:720px){
+ #hud{--left:max(3vw,env(safe-area-inset-left));--right:max(3vw,env(safe-area-inset-right));--top:max(4vh,env(safe-area-inset-top));--bottom:max(16px,env(safe-area-inset-bottom))}
+ .timer,#chart{left:var(--left)}
+ #pauseBtn,#gauge{right:var(--right)}
+ .timer,#pauseBtn,#guide{top:var(--top)}
+ #guide{right:calc(var(--right) + 50px);font-size:clamp(10px,2.8vw,12px)}
+ #steer{display:block;position:absolute;inset:0;pointer-events:auto;touch-action:none;-webkit-touch-callout:none}
+ #steer::before,#steer::after{content:"";position:absolute;top:54%;width:16px;height:16px;border:solid white;border-width:0 5px 5px 0;filter:drop-shadow(0 1px 3px #10191799);opacity:0;transition:opacity .18s}
+ #steer::before{left:calc(var(--left) + 6px);transform:rotate(135deg)}
+ #steer::after{right:calc(var(--right) + 6px);transform:rotate(-45deg)}
+ #steer[data-side=left]::before,#steer[data-side=right]::after{opacity:.92;transition:none}
  #guideBtn{font-size:10px;min-height:36px;padding:8px 10px}
- #pauseBtn{width:36px;height:36px}
+ #pauseBtn{width:44px;height:44px}
  #tips{padding:7px 0 9px;margin:0 9px}
  .keyGuide{display:none}.touchGuide{display:grid;gap:4px}
- #touch{display:flex;position:absolute;bottom:max(16px,env(safe-area-inset-bottom));left:3%;right:3%;justify-content:space-between}
- #touch>div{display:flex;gap:6px}#touch button{width:clamp(50px,14.8vw,75px);height:clamp(50px,14.8vw,75px);border-radius:50%;color:white;background:#101917ba;border:1.5px solid #fffc;font-weight:800;font-size:clamp(11px,3vw,14px);pointer-events:auto;touch-action:none}
- #touch>div:first-child button{font-size:38px;line-height:.9;padding-bottom:4px}
- #touch [data-k=Space]{background:#fc540ce0}#touch button.pressed{background:white;color:black}
- #chart,#gauge,.timer{padding:8px 11px}#chart,#gauge{bottom:calc(clamp(50px,14.8vw,75px) + max(30px,env(safe-area-inset-bottom)))}
+ #touch{display:flex;position:absolute;bottom:var(--bottom);left:var(--left);right:var(--right);justify-content:space-between;align-items:center}
+ #touch>div{display:flex;gap:10px}#touch button{width:clamp(50px,14.8vw,75px);height:clamp(50px,14.8vw,75px);border-radius:50%;color:white;background:#101917ba;border:1.5px solid #fffc;font-weight:800;font-size:clamp(11px,3vw,14px);pointer-events:auto;touch-action:none}
+ #touch [data-k=Space]{background:#fc540ce0;width:clamp(64px,18vw,84px);border-radius:42px}#touch button.pressed{background:white;color:black}
+ #chart,#gauge,.timer{padding:8px 11px}#chart,#gauge{bottom:calc(clamp(50px,14.8vw,75px) + var(--bottom) + 12px)}
  #speed{font-size:33px}#gauge{font-size:10px;min-width:132px}#chart{width:140px}#chart>div,.fuel{font-size:9px}
  .timer span,.timer small{font-size:9px}#pop{font-size:21px;width:max-content;top:16%}
 }
-@media(max-height:540px) and (pointer:coarse),(max-height:540px) and (max-width:720px){
- #touch button{height:48px;width:48px;font-size:10px}#chart{bottom:auto;top:calc(4% + 78px);left:3%}#gauge{bottom:16px;left:50%;right:auto;transform:translateX(-50%);padding:6px 12px}
+@media(max-height:540px) and (any-pointer:coarse),(max-height:540px) and (max-width:720px){
+ #touch button{height:48px;width:48px;font-size:10px}#chart{bottom:auto;top:calc(var(--top) + 78px)}#gauge{bottom:var(--bottom);left:50%;right:auto;transform:translateX(-50%);padding:6px 12px}
  .timer b{font-size:22px}#speed{font-size:22px}#chart{padding:5px 10px}.boost{height:5px;margin:4px 0}
 }
 /* Price chart and the animated handoff to the 3D trail */
@@ -235,8 +247,8 @@ body:not(.menu) #lobby *{pointer-events:none}
 .emptyBoard svg{width:40px;height:40px;color:var(--orange);margin-bottom:6px}.emptyBoard b{font-size:20px;color:var(--black)}
 @media(max-width:500px){.dark,.shareRow>*{padding:11px 9px;font-size:13px}.scoreLine{font-size:12px;grid-template-columns:16px minmax(0,1fr) 58px 56px}.boardTitle{font-size:31px}}
 #grade{font-variant-numeric:tabular-nums;white-space:nowrap}
-@media(pointer:coarse),(max-width:720px){#chart{width:158px}#chart>div{gap:3px}}
-@media(max-width:350px){#chart{width:143px}#chart>div{font-size:8px}}
+@media(any-pointer:coarse),(max-width:720px){#chart{width:158px}#chart>div{gap:3px}}
+@media(max-width:350px){.timer b{font-size:23px}.timer{padding-inline:8px}#chart{width:143px}#chart>div{font-size:8px}}
 @media(pointer:fine) and (max-width:720px){
  .keyGuide{display:grid;gap:4px 7px}
  #tips kbd{font-size:10px;min-width:18px;padding:0 4px}

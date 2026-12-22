@@ -81,6 +81,7 @@
  <button id="refresh" title="Refresh 24-hour course"><svg><use href="#rotate"/></svg>Refresh <span id="status">Saved course</span></button>
 </dialog>
 <div id="hud">
+ <div id="steer" aria-hidden="true"></div>
  <div class="timer"><small>RUN TIME</small><b id="time">0:00.00</b><span id="pass"></span></div>
  <div id="labels"></div>
  <div id="pop"></div>
@@ -98,10 +99,13 @@
     <kbd>S</kbd><span>Brake</span>
     <kbd>X</kbd><span>Air flip</span>
    </div>
-   <div class="touchGuide"><span>‹ › &nbsp; Steer</span><span>Tap Jump twice to flip</span><span>Hold Boost or Brake</span></div>
+   <div class="touchGuide"><span>Tap left or right to steer</span><span>Hold to keep turning</span><span>Tap Jump twice to flip</span></div>
   </div>
  </div>
- <div id="touch"><div><button data-k="KeyA">‹</button><button data-k="KeyD">›</button></div><div><button data-k="KeyS">Brake</button><button data-k="KeyW">Boost</button><button data-k="Space">Jump</button></div></div>
+ <div id="touch">
+  <div><button data-k="KeyS">Brake</button><button data-k="KeyW">Boost</button></div>
+  <button data-k="Space">Jump</button>
+ </div>
 </div>
 <button id="skip" hidden>Skip preview <svg viewBox="0 0 32 24"><use href="#chev"/></svg></button><div id="countdown"></div><div id="toast" role="status" aria-live="polite"></div><div id="flash"></div>
 <dialog id="modal"><button class="circle" id="dismiss" aria-label="Close"><svg><use href="#close"/></svg></button><div id="inside"></div></dialog>

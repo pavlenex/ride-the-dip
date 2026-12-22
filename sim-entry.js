@@ -1,4 +1,6 @@
-import {course,initial} from './course.js'
+import {touchSteering} from './touch-steering.js'
+import {step,matchesReplay} from './replay.js'
+import {course,initial,laneX} from './course.js'
 import {initialRide,tick,input,cruise,launchSpeed} from './physics.js'
 import assert from 'node:assert'
 import {stats,validRun,rulesVersion,courseId} from './rules.js'
@@ -87,6 +89,33 @@ assert.ok(maximum<97&&peak>2.4)
 
 // Isolate each pickup and penalty on level ground with the real 120 Hz step.
 const clearLane={...c,obstacles:[],packs:[],hazards:[],dip:null,drink:{d:5000,x:3.73},B:()=>0,V:()=>0,S:()=>0,pitch:()=>0}
+// A tap can start and finish between frames. Feed only the resulting
+// steering bits into the same simulation used to validate a ranked ride.
+{
+ const steer=touchSteering(),s=initialRide(),trace=[]
+ const route={...clearLane,length:150}
+ s.spd=launchSpeed
+ let ticks=0,lastMask=0
+ function advance(count,action=0){
+  for(let i=0;i<count;i++){
+   const mask=steer.mask(s)|action
+   if(mask!==lastMask)trace.push(ticks*64+mask)
+   lastMask=mask&15;ticks++;action&=15
+   step(s,route,mask,()=>{})
+  }
+ }
+ const tap=dir=>{steer.press(dir,s);steer.release()}
+ const inLane=i=>assert.ok(Math.abs(s.x-laneX[i])<.1,'lane '+i+' at '+s.x)
+ tap(-1);advance(60);inLane(1)
+ tap(1);tap(1);advance(80,8);inLane(3)
+ steer.press(-1,s);advance(100,4);inLane(0)
+ steer.press(1,s);advance(110);inLane(4)
+ steer.release();tap(-1);advance(110,16);inLane(3)
+ tap(-1);steer.reset();advance(40);inLane(3)
+ while(!s.done&&ticks<1200)advance(1)
+ assert.ok(matchesReplay(route,{...stats(s),trace}))
+ console.log('Touch taps, hold, reversal, boost, brake, jump, cancel and replay passed')
+}
 function testRide(fields={},start={}){
  const test={...clearLane,...fields}
  const rider=Object.assign(initialRide(),{spd:cruise,score:1000},start)

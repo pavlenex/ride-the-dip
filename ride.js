@@ -6,6 +6,7 @@ import {bike} from './rider.js'
 import {items} from './items.js'
 import {dispose} from './geo.js'
 import {initialRide,launchSpeed} from './physics.js'
+import {touchSteering} from './touch-steering.js'
 import {step,controlsMask,maxChanges} from './replay.js'
 import {clamp,lerp,cash,when} from './course.js'
 import {mixer} from './audio.js'
@@ -72,7 +73,7 @@ export function ride(renderer,c,opts){
  }
  function event(name,val){
   sound.event(name)
-  if(name==='crash'){jolt=1;say('OUCH!  '+val,'#ffda58');burst(32,val==='Faceplant!'?1:2)}
+  if(name==='crash'){stopSteering();jolt=1;say('OUCH!  '+val,'#ffda58');burst(32,val==='Faceplant!'?1:2)}
   if(name==='coin'){say('₿  +100','#ffe257');burst(6,1)}
   if(name==='penalty'){
    lossUntil=t+1.25
@@ -185,8 +186,36 @@ export function ride(renderer,c,opts){
   trail.rain?.(cam,dt)
   renderer.render(scene,cam)
  }
+ const surface=$('steer'),steering=touchSteering()
+ let finger=null
+ function stopSteering(){
+  finger=null;delete surface.dataset.side;steering.reset()
+ }
+ function turnAt(x){
+  const side=x<innerWidth/2?'left':'right'
+  if(surface.dataset.side===side)return
+  surface.dataset.side=side
+  steering.press(side==='left'?-1:1,st)
+ }
+ on(surface,'pointerdown',e=>{
+  if(e.button!==0||paused||resumeIn||phase!=='race'||st.wipe)return
+  e.preventDefault()
+  surface.setPointerCapture(e.pointerId)
+  finger=e.pointerId
+  turnAt(e.clientX)
+ })
+ on(surface,'pointermove',e=>{
+  if(e.pointerId===finger&&Math.abs(e.clientX-innerWidth/2)>8)turnAt(e.clientX)
+ })
+ on(surface,'pointerup',e=>{
+  if(e.pointerId!==finger)return
+  finger=null;delete surface.dataset.side;steering.release()
+ })
+ for(const type of ['pointercancel','lostpointercapture'])on(surface,type,e=>{
+  if(e.pointerId===finger)stopSteering()
+ })
  function clearControls(){
-  key.clear();buttons=0
+  stopSteering();key.clear();buttons=0
   for(const el of document.querySelectorAll('[data-k]'))el.classList.remove('pressed')
  }
  function launch(skip=false){
@@ -222,7 +251,7 @@ export function ride(renderer,c,opts){
    while(rem>=1/120&&!st.done){
     for(const k of fields)before[k]=st[k]
     before.flip=st.flip
-    const mask=controlsMask(key)|buttons
+    const mask=controlsMask(key)|buttons|steering.mask(st)
     if((mask!==lastMask||buttons)&&st.trace.length<=maxChanges)st.trace.push(ticks*64+mask)
     ticks++;buttons=0;lastMask=mask&15
     step(st,c,mask,event);rem-=1/120
@@ -232,7 +261,7 @@ export function ride(renderer,c,opts){
   }
   draw(dt)
   if(st.done){
-   phase='done';sound.wind({spd:0,boost:0});sound.event('finish')
+   phase='done';clearControls();sound.wind({spd:0,boost:0});sound.event('finish')
    opts.onFinish(st)
   }
  }
@@ -257,7 +286,10 @@ export function ride(renderer,c,opts){
   if(e.code==='Escape'||e.code==='KeyP'){e.preventDefault();pause()}
   else if(e.code==='KeyR')launch(true)
   else if(e.code==='Enter'&&phase==='fly'&&t<1.78)t=1.78
-  else press(e.code)
+  else{
+   if(['ArrowLeft','ArrowRight','KeyA','KeyD'].includes(e.code))stopSteering()
+   press(e.code)
+  }
  })
  on(window,'keyup',e=>key.delete(e.code))
  on(window,'blur',pause)
@@ -269,7 +301,7 @@ export function ride(renderer,c,opts){
   for(const type of ['pointerup','lostpointercapture','pointercancel'])on(el,type,()=>{key.delete(el.dataset.k);el.classList.remove('pressed')})
  }
  function free(){
-  sound.power(false);controller.abort();things.free();dispose(scene);$('countdown').textContent='';$('flash').style.opacity=0
+  clearControls();sound.power(false);controller.abort();things.free();dispose(scene);$('countdown').textContent='';$('flash').style.opacity=0
  }
  return {frame,launch,pause,resume,free,prepare:()=>trail.prepare(),skip:()=>{if(phase==='fly'&&t<1.78)t=1.78},get paused(){return paused||phase==='done'},audio:sound.mute,resize:()=>{if(phase!=='setup')draw(0)}}
 }

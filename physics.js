@@ -1,6 +1,7 @@
 import {clamp,lerp} from './course.js'
 import {checkHazards,energySeconds,quantumStep} from './hazards.js'
 export const cruise=32,launchSpeed=14,recovery=1.06
+export const steeringRate=s=>s.air>0?4.65:12
 export function initialRide(){
  return {d:0,dist:0,x:0,dx:0,spd:0,lean:0,turn:0,air:0,vy:0,flight:0,flip:0,spin:0,spring:0,suspensionV:0,crank:0,rpm:0,boost:0,fuel:70,pad:0,wipe:0,time:0,score:0,hits:0,passed:0,coins:0,next:0,item:0,combo:0,queue:0,top:0,flips:0,hops:0,overBlock:false,done:false,
          hazard:0,altHits:0,pedHits:0,lost:0,energy:0,drank:false,
@@ -45,7 +46,7 @@ export function tick(s,c,key,dt,event){
  s.lean=lerp(s.lean,turn,dt*8)
  if(!s.wipe){
   const drift=c.B(s.d)*s.spd*.62
-  s.dx=lerp(s.dx,turn*(brake?7.4:11.8)+drift,dt*(s.air>0?4.65:12))
+  s.dx=lerp(s.dx,turn*(brake?7.4:11.8)+drift,dt*steeringRate(s))
  }
  s.x+=s.dx*dt
  if(Math.abs(s.x)>4.84){

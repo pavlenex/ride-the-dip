@@ -129,13 +129,17 @@ const outside=(box,e)=>{
  return e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom
 }
 options.onclick=e=>{if(outside(options,e))options.close()}
+const touchHelp='<p class="touchHelp"><b>Tap the left or right half of the screen to move one lane.</b> Hold to keep steering. Slide across the middle to turn back. Tap Jump again in the air to flip.</p>'
 $('how').onclick=()=>show(`<h2>How to ride</h2><p>Race the last 24 hours of BTC/USD. Gravity gets you rolling. Dodge the purple mining blocks or hop over them. Earn points for clean passes and coins. Land a backflip over a block for +400. Faster times break ties on the scoreboard.</p>
+${touchHelp}
+<div class="keyboardHelp">
 <div class="row"><b>Steer</b><span><kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd></span></div>
 <div class="row"><b>Jump</b><kbd>Space</kbd></div>
 <div class="row"><b>Boost</b><span><kbd>W</kbd> or <kbd>↑</kbd></span></div>
 <div class="row"><b>Brake</b><span><kbd>S</kbd> or <kbd>↓</kbd></span></div>
 <div class="row"><b>Backflip in midair</b><span><kbd>X</kbd> or tap Jump again</span></div>
 <div class="row"><b>Pause / Restart</b><span><kbd>Esc</kbd> / <kbd>R</kbd></span></div>
+</div>
 <p><b>Gold BTC adds 100 points.</b> Dodge or jump over red altcoins (−100) and crossing skeptics (−250). They cost points without knocking you off the bike. Your score stops at zero.</p>
 <p>Ride the Lightning bolts for turbo. Once per ride, steer close to the spectator’s glowing can to refill boost and get five seconds of extra speed.</p>
 <p><b>Quantum Hand</b> strikes at the biggest dip. Wait for it to lock on, then change lanes or jump clear for 500 points. Getting caught slows you down.</p>
@@ -259,7 +263,7 @@ $('board').onclick=()=>scores.open()
 let resultOpen=false
 function pauseMenu(){
  resultOpen=false
- show(`<h2>Paused</h2><p>Steer with A / D or the arrow keys. Space jumps, W boosts, S brakes. Tap X in the air to backflip.</p>
+ show(`<h2>Paused</h2>${touchHelp}<p class="keyboardHelp">Steer with A / D or the arrow keys. Space jumps, W boosts, S brakes. Tap X in the air to backflip.</p>
  <p>Collect gold BTC (+100). Avoid red altcoins (−100) and crossing skeptics (−250).</p>
  <p>Ride the yellow Lightning bolts or grab the miner’s drink for a boost. Dodge the Quantum Hand after it locks on (+500).</p>
  <button class="action" id="resume">RESUME</button><button class="link" id="again">Restart ride</button><button class="link" id="back">Price chart</button>`)
