@@ -6,8 +6,7 @@ import {fileURLToPath} from 'node:url'
 import {loadSnapshot,validSnapshot} from '../feeds.js'
 import {course} from '../course.js'
 
-export function seedSQL(data){
- const now=Math.floor(Date.now()/1000)
+export function seedSQL(data,now=Math.floor(Date.now()/1000)){
  if(!validSnapshot(data,now)||data.end<now-300||data.end>now)throw Error('Expected a fresh 24-hour course')
  const route=course(data)
  if(!Number.isFinite(route.trailLength)||route.values.length!==289||route.obstacles.length!==data.blocks.length)
@@ -15,9 +14,11 @@ export function seedSQL(data){
  // Wrangler CLI has no parameter binding. Only numeric and hex literals
  // enter the statement, including when a pool name contains punctuation.
  const hex=Buffer.from(JSON.stringify(data)).toString('hex')
- return `INSERT OR IGNORE INTO courses(end,total,snapshot)
+ // A laptop may run ahead of the D1 clock. Keep the same two-minute
+ // tolerance as validSnapshot. The local check still rejects future feeds.
+ return `INSERT INTO courses(end,total,snapshot)
  SELECT ${data.end},${data.blocks.length},CAST(X'${hex}' AS TEXT)
- WHERE ${data.end} BETWEEN unixepoch()-300 AND unixepoch()+5
+ WHERE ${data.end} BETWEEN unixepoch()-300 AND unixepoch()+120
  AND NOT EXISTS (SELECT 1 FROM courses WHERE end>=unixepoch()-600) RETURNING end`
 }
 
@@ -36,5 +37,6 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
  })
  const [result]=JSON.parse(output)
  if(!result?.success)throw Error('Course insert failed')
- console.log(result.results?.length||result.meta?.changes?'Course inserted':'No change. Check the current Worker course.')
+ if(result.results?.length||result.meta?.changes)console.log('Course inserted')
+ else console.log('No insert. A course is already recent or the clocks differ by more than the allowed window.')
 }

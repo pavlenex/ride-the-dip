@@ -27,6 +27,13 @@ try{
  assert.equal((await request('course')).status,503)
  assert.equal((await get())[0].rules_version,1)
  assert.equal((await get('today')).length,0)
+ const offset=fixture(origin)
+ try{
+  const ahead=snapshot(end+15)
+  assert.equal(offset.db.prepare(seedSQL(ahead,end+15)).run().changes,1)
+  assert.equal(offset.db.prepare(seedSQL(ahead,end+15)).run().changes,0)
+  assert.throws(()=>seedSQL(ahead,end))
+ }finally{offset.db.close()}
  const firstCourse=snapshot(end-5)
  firstCourse.blocks[0][2]="Rider's pool"
  assert.equal(db.prepare(seedSQL(firstCourse)).run().changes,1)
