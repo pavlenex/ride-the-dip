@@ -16,7 +16,7 @@
     "check": "node pack.mjs --check && npm test && npm run test:release && npm run test:server && npm run test:worker",
     "prestart": "npm run build",
     "start": "node server.mjs",
-    "test:browser": "node test-browser.cjs",
+    "test:browser": "node test-browser.cjs && node test-board.mjs",
     "test:worker": "node worker/test.mjs",
     "deploy:board": "node worker/deploy.mjs"
   },

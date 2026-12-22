@@ -11,8 +11,8 @@
 - Jump with Space. Press X or tap Jump again early in the air for a backflip. A late flip can cause a wipeout.
 - Yellow Lightning strips trigger turbo. Wooden ramps launch you over blocks. Crashes cost time.
 - Esc or P pauses. R restarts. M toggles sound. F toggles fullscreen. Touch controls appear on small screens and touch devices.
-- Finish to save your score on this device. Add your X handle if desired. Share on X opens an editable draft. You decide whether to post.
-- The scoreboard shows up to 50 runs across all courses, ranked by points with faster time as the tiebreaker. Each course also has a personal best time. Browser storage may be temporary or restricted for local files. Keep using the same file, browser and profile for your records.
+- Finish a ride on the connected site to join the global leaderboard anonymously. The finish screen confirms the save and shows your rider ID. You can attach an optional, public X handle. Share on X opens a separate draft for you to review.
+- The trophy shows the 50 highest scores across all players. Faster times break ties. Personal course best times stay on this device. If saving fails, retry from the finish screen before leaving it. The offline game has no shared leaderboard.
 
 ## Cast
 
@@ -44,7 +44,7 @@ Steeper price changes get more horizontal distance so the bike can ride the enti
 
 Block heights set lane positions. Blocks appear in height order with enough space to dodge. The preview samples the obstacles. Course data lists all of them.
 
-The game refreshes at the menu and freezes a course when the ride starts. The chart shows whether the course is live or saved. A refresh must validate both feeds before replacing the previous snapshot. The menu shows the snapshot timestamp in UTC. A saved course remains playable if the feeds fail.
+The game refreshes when opened and checks for new prices and mining blocks every five minutes in the visible menu and freezes a course when the ride starts. The chart shows whether the course is live or saved. A refresh must validate both feeds before replacing the previous snapshot. The menu shows the latest block height and the snapshot time in UTC. A saved course remains playable if the feeds fail.
 
 ## Weather
 

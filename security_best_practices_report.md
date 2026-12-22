@@ -16,7 +16,7 @@ The previous cache gate checked array lengths and the course ledger interpolated
 
 ### 02 · JS-CSP-001 · Missing browser policy in the static artifact · Fixed
 
-[page.html, line 4](page.html#L4) places the content security policy before content. [pack.mjs, lines 16–25](pack.mjs#L16) hashes the exact script and stylesheet, sets `default-src 'none'` and allows connections only to the same origin and the three market and mining data providers. The page contains no remote scripts. An unexpected script or changed inline bundle will be blocked by a conforming browser. This assumes trusted control of the published HTML. Anyone who can modify both the page and policy can change the hashes.
+[page.html, line 4](page.html#L4) places the content security policy before content. [pack.mjs, lines 16–25](pack.mjs#L16) hashes the exact script and stylesheet, sets `default-src 'none'` and allows connections only to the same origin and the three market and mining data providers plus the configured leaderboard origin. The page contains no remote scripts. An unexpected script or changed inline bundle will be blocked by a conforming browser. This assumes trusted control of the published HTML. Anyone who can modify both the page and policy can change the hashes.
 
 The release test recalculates both hashes. The static build uses a meta policy. As described in [MDN’s frame-ancestors reference](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/frame-ancestors), embedding restrictions require a response header. The optional service sends `frame-ancestors 'none'` and `X-Frame-Options: DENY` in [server.mjs, lines 39–46](server.mjs#L39). Verify actual hosting headers if framing protection is required.
 
@@ -28,13 +28,13 @@ The previous refresh read entire JSON responses and could keep making requests a
 
 ### 04 · Score integrity · Open for competitive use
 
-[server.mjs, lines 98–115](server.mjs#L98) validates submitted ranges and rejects duplicate run IDs. The browser supplies the points and time. Anyone controlling a client could report an inaccurate result within those ranges. X sign-in authenticates the handle only. Keep the board recreational. For competitions with prizes, use server-verified gameplay before awarding results. GitHub Pages uses an on-device board.
+[server.mjs, lines 98–115](server.mjs#L98) validates submitted ranges and rejects duplicate run IDs. The browser supplies the points and time. Anyone controlling a client could report an inaccurate result within those ranges. X sign-in authenticates the handle only. Keep the board recreational. For competitions with prizes, use server-verified gameplay before awarding results. The [Worker](worker/index.js) backs the Pages leaderboard with D1. It validates requests, limits reads and writes and keeps each submission receipt out of the public response. Scores are client-reported. A public handle is optional and unverified.
 
 ## Low severity
 
 ### 05 · JS-URL-002 · Shared links and static API routing · Fixed
 
-[scores.js, lines 10–21 and 36–42](scores.js#L10) requires an explicit server marker before making board requests. [score-data.js, lines 9–14](score-data.js#L9) keeps the public HTTPS project path while discarding credentials, query strings and fragments. Local file paths are excluded. X sharing opens an editable draft.
+[scores.js](scores.js) uses a build-time Worker origin or the explicit self-hosted server marker. Worker requests omit cookies. [score-data.js, lines 9–14](score-data.js#L9) keeps the public HTTPS project path while discarding credentials, query strings and fragments. Local file paths are excluded. X sharing opens an editable draft.
 
 ### 06 · JS-SUPPLY-001 · Build provenance · Mitigated
 

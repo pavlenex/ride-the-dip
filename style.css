@@ -220,9 +220,7 @@ body:not(.menu) #lobby *{pointer-events:none}
 .dark,#share{background:#191c19;color:white}#share,.shareRow button{display:flex;align-items:center;justify-content:center;text-decoration:none;gap:7px;flex:1;border:1px solid #1e2c2040}
 .shareRow>*:hover,.dark:hover{background:var(--orange);color:white}
 #notice,#boardNote{font-size:12px;line-height:1.5;margin:7px 0;color:#62675f}
-#tabs{display:flex;gap:8px;margin:10px 0 17px}
-#tabs button{font-size:13px;font-weight:750;padding:8px 14px;border-radius:18px}
-#tabs .selected{background:#191b19;color:white}
+.boardTitle{margin-bottom:16px;padding-right:28px}
 .scoreLine{display:grid;grid-template-columns:22px minmax(0,1fr) 78px 70px;gap:5px;font:650 14px Inter;align-items:center;border-bottom:1px solid #1b241c20;font-variant-numeric:tabular-nums;padding:12px 4px}
 .scoreLine>div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .scoreLine small{display:block;font-weight:550;letter-spacing:.02em;margin-top:3px}

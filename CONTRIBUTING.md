@@ -19,7 +19,8 @@ Commit your source changes. Git ignores the generated `docs/index.html`. Open th
 - `npm test` covers steering, jumps, cadence, weather, exact elevation, pickups, penalties and the Quantum Hand.
 - `npm run test:release` checks the static artifact, hashes, share links, malformed data, price fallback and cached block history.
 - `npm run test:server` uses in-memory databases on localhost ports 48812 and 48813. It tests guest registration, simulated X login, origin checks, payload limits and duplicate scores.
-- `npm run test:browser` checks launch, offline fallback, desktop and touch controls, menu, scoreboard, graphics recovery when supported, and browser policy violations.
+- `npm run test:worker` exercises the leaderboard SQL, retries and request validation locally.
+- `npm run test:browser` checks cross-browser score persistence, launch, offline fallback, desktop and touch controls, menu, scoreboard, graphics recovery when supported, and browser policy violations.
 - `npm run check` verifies build reproducibility and runs all tests except the separate Chrome check.
 
 If changing the fallback snapshot, update the fixture expectations in the simulation and browser tests.
@@ -30,15 +31,15 @@ In **Settings → Pages → Build and deployment**, select **GitHub Actions** as
 
 [Game checks](.github/workflows/checks.yml) builds and tests every pull request, including Dependabot updates. A push to `main` repeats the checks, uploads the tested `docs/` folder and deploys it with a separate job. Only this job has permission to publish. To redeploy, choose **Actions → Game checks → Run workflow** on `main`. To roll back, revert the change on `main` and let the same checks run.
 
-The static version saves scores on the device and opens an editable X share draft. Review the [asset credits](CREDITS.md) before redistributing the build. Use the [security policy](SECURITY.md) for private reports.
+Follow the [Worker and D1 setup](worker/README.md) to connect the shared leaderboard. The site stays playable without a score server and clearly marks the leaderboard unavailable. Review the [asset credits](CREDITS.md) before redistributing the build. Use the [security policy](SECURITY.md) for private reports.
 
-## Optional shared board
+## Optional self-hosted Node server
 
 Run the following command, then open http://127.0.0.1:4173 in a browser. Restart the process after rebuilding because it holds the page in memory.
 
     npm start
 
-The bundled server uses SQLite. The default mode accepts self-reported handles. Riders choose Register score to add an entry. The server sets an explicit marker on the HTML it serves to enable the shared board. The static game never probes the API.
+The bundled server uses SQLite. The default mode accepts self-reported handles. Riders choose Register score to add an entry. The server sets an explicit marker on the HTML it serves to enable the shared board. The Pages build uses the configured Worker origin. This Node service provides a separate self-hosting option.
 
 To serve multiple players, put the Node service behind HTTPS at the root of your domain. Preserve the original Host header when proxying. Configure PUBLIC_ORIGIN with the HTTPS origin and no trailing slash. HOST and PORT default to 127.0.0.1 and 4173. Set SCORE_DB to a persistent writable SQLite path. Run a single server process. Sessions are held in memory. Request limits use the direct socket address. Configure client-specific limits at the reverse proxy and account for the shared upstream quota. Keep the database outside the published directory and set backups and retention for your deployment.
 
@@ -53,7 +54,7 @@ Public entries include the handle, points, time and course timestamp. The server
 
 ## Source
 
-- main.js handles menus and transitions. profile.js draws the opening chart. scores.js handles local scores, sharing and server integration. score-data.js validates records and builds project links.
+- main.js handles menus and transitions. profile.js draws the opening chart. scores.js handles automatic submissions, public rankings and X sharing. score-data.js validates records and builds project links.
 - feeds.js validates each snapshot. course.js and course.json load, cache and shape course data.
 - preview.js builds the miniature. geo.js provides shared procedural meshes.
 - world.js, rider.js and items.js render the course, bike, rider and obstacles.
@@ -61,6 +62,6 @@ Public entries include the handle, points, time and course timestamp. The server
 - cast.js and faces/ supply the built-in portraits and their outlines. portraits.js prepares the bundled photos for rendering.
 - physics.js runs the simulation. ride.js handles input, cameras and the HUD.
 - audio.js generates sound in Web Audio. page.html and style.css define the interface.
-- server.mjs is the optional score and sign-in service.
+- worker/index.js serves the global leaderboard. server.mjs is the alternative Node service with optional X sign-in.
 
 The standalone HTML includes license texts for Three.js, Anton, Archivo Black and Inter.

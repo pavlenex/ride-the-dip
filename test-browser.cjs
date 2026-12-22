@@ -4,6 +4,7 @@ const html=path.resolve('docs/index.html')
 // Simulate both Pages hosts locally. All HTTP responses are intercepted.
 const custom='https://ridethedip.com/'
 const project='https://example.github.io/ride-the-dip/'
+const endpoint=(process.env.SCORE_API_ORIGIN||'').trim().replace(/\/$/,'')
 const mobile={width:390,height:844},desktop={width:1280,height:720}
 ;(async()=>{
  const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']})
@@ -21,10 +22,11 @@ const mobile={width:390,height:844},desktop={width:1280,height:720}
     localStorage.setItem('br3:/ride-the-dip/:ridesV1',JSON.stringify([null,{},false]))
    }
   })
-  await page.route('https://**/*',r=>{
+  await page.route(/^https?:\/\//,r=>{
    const u=r.request().url()
    requests.push(u)
    if(u===project||u===custom)return r.fulfill({path:html,contentType:'text/html'})
+   if(endpoint&&u===endpoint+'/ride-api/scores')return r.fulfill({json:{scores:[]},headers:{'access-control-allow-origin':'*'}})
    return r.fulfill({status:200,headers:{'access-control-allow-origin':'*'},contentType:'application/json',body:'[]'})
   })
  }
@@ -40,7 +42,9 @@ const mobile={width:390,height:844},desktop={width:1280,height:720}
  await page.waitForFunction(()=>document.querySelector('#chartRider').style.transform.length>0)
  console.log('Initial',await page.innerText('#price'),await page.evaluate(()=>window.csp))
  assert.equal(await page.locator('#forecast span').innerText(),'Rain')
- await page.click('#board');assert.match(await page.innerText('#rankList'),/No rides yet/)
+ await page.click('#board')
+ await page.waitForFunction(()=>document.querySelector('#rankList').textContent!=='Loading…')
+ assert.match(await page.innerText('#rankList'),endpoint?/No rides yet/:/unavailable/)
  await page.click('#return');await page.click('#settings');await page.click('#details')
  assert.equal(await page.locator('#ledger a').count(),134)
  await page.click('#dismiss');await page.click('#settings')
@@ -78,7 +82,7 @@ const mobile={width:390,height:844},desktop={width:1280,height:720}
  await phone.tap('[data-k="Space"]');await phone.tap('#pauseBtn')
  await phone.tap('#back')
  assert.deepEqual(await phone.evaluate(()=>window.csp),[])
- assert.equal(requests.some(s=>s.includes('ride-api')),false)
+ assert.deepEqual(requests.filter(s=>s.includes('ride-api')),endpoint?[endpoint+'/ride-api/scores']:[])
  assert.deepEqual(errors,[])
  console.log('Phone file launch, touch jump, pause, return. No CSP or API errors.')
  }finally{await browser.close()}

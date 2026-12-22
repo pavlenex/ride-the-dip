@@ -6,6 +6,11 @@ import assert from 'node:assert/strict'
 const bytes=file=>fs.readFileSync(file).toString('base64')
 const read=file=>fs.readFileSync(file,'utf8').replace(/\r\n?/g,'\n')
 const hash=text=>"'sha256-"+createHash('sha256').update(text).digest('base64')+"'"
+const scores=(process.env.SCORE_API_ORIGIN||'').trim().replace(/\/$/,'')
+if(scores){
+ assert.ok(/^(?:https:\/\/[a-z0-9.-]+|http:\/\/(?:localhost|127\.0\.0\.1))(?::[0-9]+)?$/i.test(scores)&&
+  new URL(scores).origin===scores,'SCORE_API_ORIGIN must be an HTTPS origin, or use a local development port')
+}
 const fonts=['@fontsource/anton/files/anton-latin-400-normal','@fontsource/archivo-black/files/archivo-black-latin-400-normal','@fontsource-variable/inter/files/inter-latin-wght-normal']
 const notices=['three','@fontsource/anton','@fontsource/archivo-black','@fontsource-variable/inter'].map(pkg=>read('node_modules/'+pkg+'/LICENSE'))
 const legal=['Ride the Dip',read('LICENSE'),'The project license excludes the portrait photographs and third-party assets. The bundled library and font notices follow.',...notices].join('\n')
@@ -18,9 +23,9 @@ fonts.forEach((f,i)=>css=css.replace('FONT'+i,()=>bytes('node_modules/'+f+'.woff
 const csp=[
  "default-src 'none'", "base-uri 'none'", "object-src 'none'", "form-action 'none'",
  'script-src '+hash(code), 'style-src '+hash(css), 'font-src data:', 'img-src data: blob:',
- "connect-src 'self' https://api.exchange.coinbase.com https://api.kraken.com https://mempool.space"
+ "connect-src 'self' https://api.exchange.coinbase.com https://api.kraken.com https://mempool.space"+(scores?' '+scores:'')
 ].join('; ')
-const html=read('page.html').replace('CSP_POLICY',csp).replace('/*STYLE*/',()=>css).replace('/*BUNDLE*/',()=>code).replace('<!--LICENSE-->','<!--\n'+legal+'\n-->')
+const html=read('page.html').replace('CSP_POLICY',csp).replace('SCORE_API_ORIGIN',scores).replace('/*STYLE*/',()=>css).replace('/*BUNDLE*/',()=>code).replace('<!--LICENSE-->','<!--\n'+legal+'\n-->')
 assert.ok(html.includes('content="'+csp+'"')&&html.includes('<script>'+code+'</script>'))
 assert.ok(!html.includes('data-shared-board="yes"')&&!html.includes('window.readyToTest'))
 assert.equal(html.match(/data:image\/(jpeg|webp);base64,/g)?.length,4)
