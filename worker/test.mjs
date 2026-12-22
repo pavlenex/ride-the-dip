@@ -25,8 +25,9 @@ const run={id:'a'.repeat(32),end:Math.floor(Date.now()/1000),points:4000,time:14
 assert.equal((await request('OPTIONS')).status,204)
 assert.equal((await request()).headers.get('access-control-allow-origin'),SITE_ORIGIN)
 assert.equal((await request('POST',run,'https://example.org')).status,403)
-for(const invalid of [{points:4012},{points:-100},{time:4},{time:9999},{total:0},{passed:130},{id:1},{handle:'<tag>'},{end:run.end+601}]){
- assert.equal((await send({...run,...invalid})).status,400)
+// Leave enough margin that a slow runner cannot move the future case inside the clock-skew allowance.
+for(const invalid of [{points:4012},{points:-100},{time:4},{time:9999},{total:0},{passed:130},{id:1},{handle:'<tag>'},{end:run.end+3600}]){
+ assert.equal((await send({...run,...invalid})).status,400,JSON.stringify(invalid))
 }
 assert.equal((await send({...run,other:'z'.repeat(1200)})).status,400)
 assert.deepEqual(await get(),[])
