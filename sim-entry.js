@@ -131,6 +131,16 @@ assert.ok(c.hazards.every((h,i)=>c.obstacles.every(b=>Math.abs(h.d-b.d)>=11)&&(!
 assert.ok(c.hazards.every(h=>Math.abs(h.d-c.drink.d)>=36))
 console.log('BTC, altcoins, pedestrians, Lightning lanes, drink handoff and missed pickup passed')
 
+// A flip must land after an actual overhead pass, once per jump.
+for(const [blocks,bonus] of [[[],0],[[{x:0,d:17}],400],[[{x:3,d:17}],0],[[{x:0,d:14},{x:0,d:19}],400]]){
+ const test=testRide({obstacles:blocks})
+ input(test.rider);test.advance(.1);input(test.rider,true);test.advance(1)
+ assert.equal(test.rider.flips,bonus/400)
+ assert.equal(test.rider.score,1000+test.rider.hops*150+test.rider.passed*50+bonus)
+ input(test.rider);test.advance(.1);input(test.rider,true);test.advance(1.2,['KeyS'])
+ assert.equal(test.rider.flips,bonus/400)
+}
+console.log('One flip reward per landed block jump, no stationary farming')
 const qRoute={dip:{start:0}}
 const caught=testRide(qRoute)
 caught.advance(2.7);assert.equal(caught.rider.escape,-1);assert.ok(caught.rider.spd>cruise*.54&&caught.rider.spd<cruise*.58)

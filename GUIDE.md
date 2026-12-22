@@ -8,9 +8,9 @@
 - The menu beside the trophy contains distance, total descent, block count, controls, course data, sound, fullscreen and refresh. The trophy opens the scoreboard.
 - The upper-right Controls panel opens at the countdown and folds away after 12 seconds. Tap Controls at any time to open or close it.
 - Use A/D or left/right to steer. W or Up boosts. S or Down brakes.
-- Jump with Space. Press X or tap Jump again early in the air for a backflip. A late flip can cause a wipeout.
+- Jump with Space. Press X or tap Jump again early in the air for a backflip. A late flip can cause a wipeout. Land a flip over a mining block for a 400 point bonus and extra fuel, once per jump.
 - Yellow Lightning strips trigger turbo. Wooden ramps launch you over blocks. Crashes cost time.
-- Esc or P pauses. R restarts. M toggles sound. F toggles fullscreen. Touch controls appear on small screens and touch devices.
+- Esc or P pauses. A three-second countdown gives you time to steer when you resume. R restarts. M toggles sound. F toggles fullscreen. Touch controls appear on small screens and touch devices.
 - Finish a ride on the connected site to join the global leaderboard anonymously. The finish screen confirms the save and shows your rider ID. You can attach an optional, public X handle. Share on X opens a separate draft for you to review.
 - The trophy shows the 50 highest scores across all players. Faster times break ties. Personal course best times stay on this device. If saving fails, retry from the finish screen before leaving it. The offline game has no shared leaderboard.
 

@@ -110,7 +110,7 @@ function inspect(t){
 }
 $('scrub').onpointermove=$('scrub').onpointerdown=e=>inspect(profile.progress(e.clientX))
 $('scrub').onpointerleave=$('scrub').onblur=()=>inspect(null)
-$('scrub').onkeydown=e=>{if(['ArrowRight','ArrowLeft'].includes(e.code)){e.preventDefault();inspect((focus??0)+(e.code==='ArrowRight'?1:-1)/288)}}
+$('scrub').onkeydown=e=>{if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&['ArrowRight','ArrowLeft'].includes(e.code)){e.preventDefault();inspect((focus??0)+(e.code==='ArrowRight'?1:-1)/288)}}
 $('refresh').onclick=()=>reload(true)
 const modal=$('modal'),inside=$('inside'),options=$('options')
 $('settings').onclick=()=>options.showModal()
@@ -121,8 +121,14 @@ const outside=(box,e)=>{
  return e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom
 }
 options.onclick=e=>{if(outside(options,e))options.close()}
-function show(html){options.close();inside.innerHTML=html;modal.scrollTop=0;modal.showModal();$('dismiss').focus({preventScroll:true})}
-$('how').onclick=()=>show(`<h2>How to ride</h2><p>Race the last 24 hours of BTC/USD. Gravity gets you rolling. Dodge the purple mining blocks or hop over them. Earn points for clean passes, coins and flips. Faster times break ties on the scoreboard.</p>
+function show(html){
+ options.close();inside.innerHTML=html;modal.scrollTop=0
+ const heading=inside.querySelector('h2')
+ heading.tabIndex=-1
+ modal.showModal()
+ heading.focus({preventScroll:true})
+}
+$('how').onclick=()=>show(`<h2>How to ride</h2><p>Race the last 24 hours of BTC/USD. Gravity gets you rolling. Dodge the purple mining blocks or hop over them. Earn points for clean passes and coins. Land a backflip over a block for +400. Faster times break ties on the scoreboard.</p>
 <div class="row"><b>Steer</b><span><kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd></span></div>
 <div class="row"><b>Jump</b><kbd>Space</kbd></div>
 <div class="row"><b>Boost</b><span><kbd>W</kbd> or <kbd>↑</kbd></span></div>
@@ -235,7 +241,7 @@ $('skip').onclick=()=>{if(mode==='zoom')fly(true)}
 function home(){game?.free();game=null;mode='menu';if(!contextLost)renderer.clear();profile.resize();topography();$('profile').hidden=false;body.className='menu';$('lobby').inert=false;rate=1;size();if(staged){verified=true;install(staged);staged=null}needs=true;refreshIfStale()}
 const scores=scoreboard({show,formatTime})
 $('board').onclick=()=>scores.open()
-let resultOpen=false
+let resultOpen=false,protectUntil=0
 function pauseMenu(){
  resultOpen=false
  show(`<h2>Paused</h2><p>Steer with A / D or the arrow keys. Space jumps, W boosts, S brakes. Tap X in the air to backflip.</p>
@@ -244,7 +250,7 @@ function pauseMenu(){
  <button class="action" id="resume">RESUME</button><button class="link" id="again">Restart ride</button><button class="link" id="back">Price chart</button>`)
 }
 function results(st){
- resultOpen=true
+ resultOpen=true;protectUntil=performance.now()+1000
  scores.finish(st,c)
 }
 function closeDialog(target){
@@ -253,23 +259,27 @@ function closeDialog(target){
   if(help)help.textContent='Graphics interrupted. Wait for recovery or return to the price chart to try again.'
   return
  }
- modal.close()
+ modal.close();protectUntil=0
  if(mode!=='ride'){if(staged){verified=true;install(staged);staged=null}return}
  if(target==='back'||(resultOpen&&target!=='again'))home()
  else if(target==='again')game.launch(true)
  else game.resume()
 }
-modal.oncancel=e=>{e.preventDefault();closeDialog()}
+modal.oncancel=e=>{e.preventDefault();if(performance.now()>=protectUntil)closeDialog()}
 modal.onclick=e=>{if(outside(modal,e))closeDialog()}
 
 $('play').onclick=begin
 $('dismiss').onclick=()=>closeDialog()
 inside.onclick=e=>{if(e.target.id==='begin')begin();else if(['again','back','resume'].includes(e.target.id))closeDialog(e.target.id)}
 addEventListener('keydown',e=>{
- if(e.repeat||e.target.matches('input,textarea'))return
+ if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing||e.target.matches('input,textarea,select,[contenteditable]'))return
+ if(resultOpen&&modal.open&&performance.now()<protectUntil&&['Space','Enter','Escape','KeyR'].includes(e.code)){
+  e.preventDefault();return
+ }
+ if(e.repeat||e.defaultPrevented)return
  if(mode==='zoom'&&(e.code==='Enter'||e.code==='Space')){e.preventDefault();fly(true);return}
  if(mode==='ride'&&modal.open&&e.code==='KeyR'){e.preventDefault();closeDialog('again')}
  if(e.code==='KeyM')$('sound').click()
  if(e.code==='KeyF')$('full').click()
- if(mode==='menu'&&!modal.open&&!options.open&&['Enter','Space'].includes(e.code)&&document.activeElement.tagName!=='BUTTON'){e.preventDefault();begin()}
+ if(mode==='menu'&&!modal.open&&!options.open&&['Enter','Space'].includes(e.code)&&!e.target.closest('button,a,[role=slider]')){e.preventDefault();begin()}
 })

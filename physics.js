@@ -2,7 +2,7 @@ import {clamp,lerp} from './course.js'
 import {checkHazards,energySeconds,quantumStep} from './hazards.js'
 export const cruise=32,launchSpeed=14,recovery=1.06
 export function initialRide(){
- return {d:0,dist:0,x:0,dx:0,spd:0,lean:0,turn:0,air:0,vy:0,flight:0,flip:0,spin:0,spring:0,suspensionV:0,crank:0,rpm:0,boost:0,fuel:70,pad:0,wipe:0,time:0,score:0,hits:0,passed:0,coins:0,next:0,item:0,combo:0,queue:0,top:0,flips:0,done:false,
+ return {d:0,dist:0,x:0,dx:0,spd:0,lean:0,turn:0,air:0,vy:0,flight:0,flip:0,spin:0,spring:0,suspensionV:0,crank:0,rpm:0,boost:0,fuel:70,pad:0,wipe:0,time:0,score:0,hits:0,passed:0,coins:0,next:0,item:0,combo:0,queue:0,top:0,flips:0,hops:0,overBlock:false,done:false,
          hazard:0,altHits:0,pedHits:0,lost:0,energy:0,drank:false,
          quantum:-1,handSide:1,targetX:0,escape:0}
 }
@@ -21,9 +21,9 @@ export function tick(s,c,key,dt,event){
  const wipe=reason=>{
   if(s.wipe>0)return
   s.wipe=recovery;s.combo=0;s.spd*=.31;s.pad=0;s.energy=0;s.boost=0;s.dx=-s.x*1.05
-  s.air=s.vy=s.spin=s.flip=s.flight=s.queue=0;s.hits++;event('crash',reason)
+  s.air=s.vy=s.spin=s.flip=s.flight=s.queue=0;s.overBlock=false;s.hits++;event('crash',reason)
  }
- function jump(v){s.vy=v;s.flight=.001;s.queue=0;event('jump',v)}
+ function jump(v){s.overBlock=false;s.vy=v;s.flight=.001;s.queue=0;event('jump',v)}
  const grade=c.S(s.d)
  s.wipe=Math.max(0,s.wipe-dt);s.pad=Math.max(0,s.pad-dt);s.queue=Math.max(0,s.queue-dt)
  // A damped suspension responds to the landing impulse without snapping the hips.
@@ -61,7 +61,8 @@ export function tick(s,c,key,dt,event){
    s.flight=s.air=s.vy=0;s.suspensionV=-2.6
    if(s.spin>0){
     if(s.spin<.83)wipe('Faceplant!')
-    else{s.score+=400;s.flips++;s.fuel=Math.min(100,s.fuel+14);event('flip')}
+    else if(s.overBlock){s.score+=400;s.flips++;s.fuel=Math.min(100,s.fuel+14);event('flip')}
+    else event('land')
     s.flip=s.spin=0
    }else event('land')
   }
@@ -76,7 +77,7 @@ export function tick(s,c,key,dt,event){
    s.combo++;s.passed++
    const over=s.air>1.41&&Math.abs(s.x-b.x)<1.56
    s.score+=over?200:50
-   if(over)event('clear',b.pool)
+   if(over){s.hops++;s.overBlock=true;event('clear',b.pool)}
    else if(s.combo%10===0)event('combo',s.combo)
   }
  }

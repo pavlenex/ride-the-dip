@@ -42,6 +42,18 @@ const mobile={width:390,height:844},desktop={width:1280,height:720}
  await page.waitForFunction(()=>document.querySelector('#chartRider').style.transform.length>0)
  console.log('Initial',await page.innerText('#price'),await page.evaluate(()=>window.csp))
  assert.equal(await page.locator('#forecast span').innerText(),'Rain')
+ for(const link of await page.locator('footer a').all()){
+  await link.focus()
+  const handled=await link.evaluate(a=>!a.dispatchEvent(new KeyboardEvent('keydown',{code:'Enter',bubbles:true,cancelable:true})))
+  assert.equal(handled,false)
+  assert.ok(await page.locator('body.menu').count())
+ }
+ await page.evaluate(()=>{
+  for(const key of ['ctrlKey','altKey','metaKey']){
+   for(const code of ['KeyM','KeyF'])document.body.dispatchEvent(new KeyboardEvent('keydown',{code,bubbles:true,[key]:true}))
+  }
+ })
+ assert.equal(await page.getAttribute('#sound','aria-pressed'),'true')
  await page.click('#board')
  await page.waitForFunction(()=>document.querySelector('#rankList').textContent!=='Loading…')
  assert.match(await page.innerText('#rankList'),endpoint?/No rides yet/:/unavailable/)
@@ -68,7 +80,13 @@ const mobile={width:390,height:844},desktop={width:1280,height:720}
   await page.waitForFunction(()=>!document.querySelector('#view').getContext('webgl2').isContextLost())
  }
  await page.click('#resume')
+ const pausedTime=await page.innerText('#time')
  await page.waitForTimeout(700)
+ assert.match(await page.innerText('#countdown'),/^[123]$/)
+ assert.equal(await page.innerText('#time'),pausedTime)
+ await page.waitForFunction(()=>document.querySelector('#countdown').textContent==='')
+ await page.evaluate(()=>document.body.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyR',bubbles:true,metaKey:true})))
+ assert.ok(await page.locator('body.race').count())
  await page.keyboard.press('Escape');await page.click('#back')
  await page.waitForSelector('body.menu #play')
  assert.deepEqual(await page.evaluate(()=>window.csp),[])

@@ -15,6 +15,8 @@ export function ride(renderer,c,opts){
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(65,innerWidth/innerHeight,.08,980)
  const sound=mixer(opts.sound),key=new Set()
  const wet=c.weather==='rain'
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+ let resumeIn=0
  const trail=world(c,scene),animate=bike(scene,c.weather),things=items(scene,c,$('labels'))
  const hand=c.dip?quantumHand(scene,c):null
  const controller=new AbortController()
@@ -122,6 +124,7 @@ export function ride(renderer,c,opts){
    look.lerp(flyTarget.set(c.X(end),c.H(end)+7,-end),fly)
   }
   cam.position.copy(v);tracking=true
+  if(reduced.matches)jolt=0
   cam.position.x+=jolt*Math.sin(t*48)*.105;cam.position.y+=jolt*Math.sin(t*36)*.086
   cam.lookAt(look);cam.rotateZ(camRoll+jolt*.013*Math.sin(t*49)-fly*.156)
   jolt*=Math.exp(-dt*7)
@@ -189,16 +192,21 @@ export function ride(renderer,c,opts){
   lossUntil=0;$('gauge').classList.remove('deduction');$('loss').textContent=''
   st=initialRide();before.d=undefined;tracking=false;clearControls();stamp=-1;jolt=0;msgTime=0;active=0
   for(let light of trail.lights)light.material.color.setHex(0x411418)
-  rem=0;paused=false;lastCount=-1;phase='fly';t=skip?1.78:0
+  rem=0;resumeIn=0;paused=false;lastCount=-1;phase='fly';t=skip||reduced.matches?1.78:0
   sound.power(true);document.body.className='counting';$('countdown').textContent=''
-  $('flash').style.opacity=skip?0:1
+  $('flash').style.opacity=skip||reduced.matches?0:1
   draw(0);display()
  }
  function frame(dt){
   if(paused||phase==='done')return
+  if(resumeIn>0){
+   resumeIn=Math.max(0,resumeIn-dt)
+   $('countdown').textContent=resumeIn?Math.ceil(resumeIn):''
+   return
+  }
   t+=dt
   if(phase==='fly'){
-   $('flash').style.opacity=clamp(1-t*2.8,0,1)
+   $('flash').style.opacity=reduced.matches?0:clamp(1-t*2.8,0,1)
    const n=Math.ceil((3.4-t)/.55)
    if(n<=3&&n!==lastCount){
     lastCount=n
@@ -223,14 +231,18 @@ export function ride(renderer,c,opts){
   if(paused||phase==='setup'||phase==='done')return
   paused=true;clearControls();sound.power(false);opts.onPause()
  }
- function resume(){paused=false;sound.power(true)}
+ function resume(){
+  if(!paused)return
+  paused=false;sound.power(true)
+  if(phase==='race'){resumeIn=3;$('countdown').textContent='3'}
+ }
  function press(code){
-  if(code==='Space'||code==='KeyX')input(st,code==='KeyX')
+  if(code==='Space'||code==='KeyX'){if(!resumeIn)input(st,code==='KeyX')}
   else key.add(code)
  }
  on(window,'keydown',e=>{
   if(paused||phase==='setup'||phase==='done')return
-  if(e.repeat)return
+  if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||e.isComposing||e.defaultPrevented)return
   if(['Space','ArrowDown','ArrowUp','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault()
   if(e.target.matches('input,textarea'))return
   if(e.code==='Escape'||e.code==='KeyP'){e.preventDefault();pause()}
