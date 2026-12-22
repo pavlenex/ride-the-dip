@@ -1,13 +1,13 @@
 import {validHandle} from '../score-data.js'
-import {rulesVersion,validRun,maxAge,courseId} from '../rules.js'
+import {rulesVersion,validId,validSummary,validBreakdown,maxAge,courseId,coinLimit} from '../rules.js'
 import {authorize,current,issue,refresh} from './courses.js'
 
 const order=' ORDER BY points DESC,time ASC,end DESC,id LIMIT 50'
 const rankings='SELECT id,handle,points,time,end,rules_version FROM runs WHERE hidden=0'
-const rank='SELECT count(*)+1 AS rank FROM runs WHERE hidden=0 AND (points>? OR (points=? AND (time<? OR (time=? AND (end>? OR (end=? AND id<?))))))'
+const rank='SELECT count(*)+1 AS rank FROM runs WHERE hidden=0 AND rules_version>0 AND (points>? OR (points=? AND (time<? OR (time=? AND (end>? OR (end=? AND id<?))))))'
 const insert=`INSERT OR IGNORE INTO runs
- (receipt,handle,points,time,end,passed,total,created_at,course_id,rules_version,flips,coins,hops,escaped,lost,alt_hits,ped_hits)
- VALUES (?,?,?,?,?,?,?,unixepoch(),?,?,?,?,?,?,?,?,?) RETURNING id,handle`
+ (receipt,handle,points,time,end,passed,total,created_at,course_id,rules_version,flips,coins,hops,escaped,lost,alt_hits,ped_hits,rider)
+ VALUES (?,?,?,?,?,?,?,unixepoch(),?,?,?,?,?,?,?,?,?,?) RETURNING id,handle`
 const cache=new WeakMap()
 async function list(env,period,now){
  const today=Math.floor(now/86400)*86400
@@ -17,14 +17,15 @@ async function list(env,period,now){
  if(!entries){entries=new Map();cache.set(env,entries)}
  const hit=entries.get(period)
  if(hit?.since===since&&hit.until>now)return hit.results
- const stmt=env.DB.prepare(rankings+(since?' AND created_at>=?':'')+order)
+ const group=period==='unranked'?' AND rules_version=0':' AND rules_version>0'
+ const stmt=env.DB.prepare(rankings+group+(since?' AND created_at>=?':'')+order)
  const {results}=await (since?stmt.bind(since):stmt).all()
  if(cache.get(env)===entries)entries.set(period,{until:now+30,since,results})
  return results
 }
 async function save(env,s){
  const db=env.DB
- const fields=[s.points,s.time,s.end,s.passed,s.total,s.courseId,s.version,s.flips,s.coins,s.hops,s.escaped,s.lost,s.altHits,s.pedHits]
+ const fields=[s.points,s.time,s.end,s.passed,s.total,s.courseId,s.version,s.flips,s.coins,s.hops,s.escaped,s.lost,s.altHits,s.pedHits,s.rider??null]
  const existing=()=>db.prepare('SELECT * FROM runs WHERE receipt=?').bind(s.id).first()
  let row=await existing()
  if(!row){
@@ -35,7 +36,7 @@ async function save(env,s){
  if(!row||row.hidden)return null
  if(row.receipt){
   const stored=[row.points,row.time,row.end,row.passed,row.total,row.course_id,row.rules_version,row.flips,row.coins,
-   row.hops,row.escaped,row.lost,row.alt_hits,row.ped_hits]
+   row.hops,row.escaped,row.lost,row.alt_hits,row.ped_hits,row.rider]
   if(fields.some((x,i)=>x!==stored[i])||s.handle&&row.handle&&s.handle!==row.handle)return null
   if(s.handle&&!row.handle){
    row=await db.prepare("UPDATE runs SET handle=? WHERE receipt=? AND handle='' AND hidden=0 RETURNING id,handle")
@@ -44,8 +45,24 @@ async function save(env,s){
    cache.delete(env)
   }
  }
- const {rank:position}=await db.prepare(rank).bind(s.points,s.points,s.time,s.time,s.end,s.end,row.id).first()
- return {id:row.id,handle:row.handle,rank:position}
+ const result={id:row.id,handle:row.handle,ranked:s.version!==0}
+ if(result.ranked){
+  const {rank:position}=await db.prepare(rank).bind(s.points,s.points,s.time,s.time,s.end,s.end,row.id).first()
+  result.rank=position
+ }
+ if(s.rider){
+  const best=await db.prepare('SELECT points FROM runs WHERE rider=? AND hidden=0 ORDER BY points DESC LIMIT 1').bind(s.rider).first()
+  result.best=best?.points??s.points
+ }
+ return result
+}
+// Old open tabs know only the seven original fields. Keep those scores
+// outside the ranked queries. A malformed modern request cannot fall back here.
+function legacy(s,now){
+ if(!validSummary(s,now)||Object.keys(s).some(k=>!['id','end','points','time','total','passed','handle'].includes(k)))return null
+ const ceiling=s.passed*200+coinLimit(s.total)*100+Math.ceil(s.time/.72)*400+500
+ if(s.points>ceiling)return null
+ return {...s,version:0,courseId:'legacy-'+s.end,flips:null,coins:null,hops:null,escaped:null,lost:null,altHits:null,pedHits:null}
 }
 async function readRun(request,limit){
  const reader=request.body?.getReader()
@@ -95,7 +112,7 @@ export default {
    }
    if(read){
     const period=url.searchParams.get('period')||'all'
-    if(!['all','today','week'].includes(period))return send(400)
+    if(!['all','today','week','unranked'].includes(period))return send(400)
     return send(200,{scores:await list(env,period,now)})
    }
    if(request.headers.get('Content-Type')?.split(';')[0].trim()!=='application/json')return send(415)
@@ -103,16 +120,29 @@ export default {
    if(Number(request.headers.get('Content-Length'))>limit)return send(413)
    const s=await readRun(request,limit)
    if(!s)return send(400)
-   if(s.version!==rulesVersion)return send(422,{error:'version'})
    if(start){
+    if(s.version!==rulesVersion)return send(422,{error:'version'})
     if(s.courseId!==courseId(s.end))return send(400)
     const receipt=await issue(env,s.end,now)
     return receipt?send(200,receipt):send(410,{error:'course'})
    }
-   if(s.end<now-maxAge)return send(410,{error:'course'})
-   if(!validRun(s,now)||(s.handle!==''&&!validHandle(s.handle)))return send(400)
-   if(!await authorize(env,s,now))return send(422,{error:'run'})
-   const row=await save(env,s)
+   if(s.handle!==''&&!validHandle(s.handle))return send(400)
+   let run=s
+   if(s.version===undefined){
+    run=legacy(s,now)
+    if(!run)return send(400)
+   }else{
+    if(s.version!==rulesVersion)return send(422,{error:'version'})
+    if(!validBreakdown(s,now)||s.rider!==undefined&&!validId(s.rider))return send(400)
+    if(s.unranked===true){
+     if(!s.rider||s.ticket!==undefined||s.issued!==undefined||s.trace!==undefined)return send(400)
+     run={...s,version:0}
+    }else{
+     if(s.end<now-maxAge)return send(410,{error:'course'})
+     if(!await authorize(env,s,now))return send(422,{error:'run'})
+    }
+   }
+   const row=await save(env,run)
    return row?send(200,row):send(409)
   }catch{return send(503)}
  }

@@ -89,6 +89,44 @@ try{
  assert.equal((await get('today')).length,0)
  assert.equal((await get('week')).length,50)
  assert.equal((await request('scores?period=x')).status,400)
+ // Exact seven-field POST from the old Finish dialog. Old flips did not
+ // require a block hop. Preserve the original result without inventing stats.
+ const old={id:'a'.repeat(32),end,points:27700,time:151.36,total:111,passed:104,handle:''}
+ const fallback=await (await send(old)).json()
+ assert.equal(fallback.ranked,false)
+ assert.notEqual(fallback.id,old.id)
+ assert.deepEqual(await (await send(old)).json(),fallback)
+ assert.equal((await send({...old,points:27750})).status,409)
+ assert.equal((await send({...old,ticket:'incomplete'})).status,400)
+ assert.equal((await send({...old,points:700000,time:33,passed:0})).status,400)
+ assert.equal((await send({...old,handle:'first_rider'})).status,200)
+ assert.equal((await send({...old,handle:'other'})).status,409)
+ assert.equal((await get('unranked')).length,1)
+ assert.equal((await get('unranked'))[0].points,27700)
+ assert.equal((await get('unranked'))[0].handle,'first_rider')
+ for(const p of ['all','week','today'])assert.ok(!(await get(p)).some(r=>r.id===fallback.id))
+ const rider='d'.repeat(32)
+ const ranked={...run,...await ticket(),rider}
+ const practice={...ranked,id:'b'.repeat(32),unranked:true,points:4400,coins:4}
+ assert.equal((await send(practice)).status,400)
+ delete practice.ticket;delete practice.issued
+ const unranked=await (await send(practice)).json()
+ assert.equal(unranked.ranked,false)
+ assert.equal(unranked.best,4400)
+ assert.equal((await send({...practice,points:4500})).status,400)
+ assert.equal((await send({...practice,rider:'e'.repeat(32)})).status,409)
+ now+=180
+ const saved=await (await send(ranked)).json()
+ assert.equal(saved.ranked,true)
+ assert.ok(saved.rank>0)
+ assert.equal(saved.best,4400)
+ assert.equal((await (await send({...ranked,handle:'first_rider'})).json()).best,4400)
+ assert.ok(!JSON.stringify(await get('unranked')).includes(rider))
+ assert.ok(!JSON.stringify(await get()).includes(rider))
+ db.prepare('UPDATE runs SET hidden=1 WHERE id=?').run(unranked.id)
+ assert.equal((await (await send(ranked)).json()).best,4000)
+ assert.equal((await send(practice)).status,409)
+ console.log('Legacy retry, separate unranked results and private highest score passed')
  const c=course(data),s=initialRide()
  s.spd=launchSpeed
  const trace=[4,120*64+16+4,137*64+32+4]
@@ -106,6 +144,7 @@ try{
  assert.equal((await send({...replay,trace:[8]})).status,422)
  assert.equal((await send({...replay,trace:[2,1]})).status,422)
  now=end+86401
+ assert.equal((await send({...practice,id:'f'.repeat(32)})).status,200)
  assert.equal((await send(run)).status,410)
  assert.equal((await request('course')).status,503)
  env.WRITES.limit=()=>({success:false})

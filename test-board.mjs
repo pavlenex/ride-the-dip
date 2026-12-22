@@ -25,14 +25,14 @@ const code=(await build({bundle:true,write:false,stdin:{resolveDir:process.cwd()
   c=course(await update(initial(),board.origin))
   board.start(c)
  }
- window.finish=()=>{board.finish({score:12350,time:149.45,passed:97,next:c.obstacles.length,coins:3,flips:0,hops:48,
+ window.finish=(coins=3)=>{board.finish({score:12050+coins*100,time:149.45,passed:97,next:c.obstacles.length,coins,flips:0,hops:48,
    lost:0,altHits:0,pedHits:0,hits:8,top:56,escape:0},c);protectFinish(modal)}
  window.showBoard=()=>board.open()
 `}})).outputFiles[0].text
 const browser=await chromium.launch({channel:'chrome',headless:true})
 const html=`<meta name="score-api" content="${api}"><body><dialog id="modal"><button id="dismiss">Close</button><div id="inside"></div></dialog><script>${code}</script>`
 const site=createServer((req,res)=>{res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end(html)})
-let fail=0
+let fail=0,failedStart=0
 try{
  if(local)await new Promise((resolve,reject)=>site.once('error',reject).listen(8793,'127.0.0.1',resolve))
  const makeTab=async()=>{
@@ -41,7 +41,10 @@ try{
   if(!local)await page.route(origin+'/',r=>r.fulfill({contentType:'text/html',body:html}))
   if(!local)await page.route(api+'/ride-api/**',async r=>{
    const req=r.request(),post=req.method()==='POST'
-   if(post&&req.url().endsWith('/scores')&&fail){
+   if(post&&req.url().endsWith('/start')&&failedStart){
+    return r.fulfill({status:failedStart,json:{},headers:{'Access-Control-Allow-Origin':origin}})
+   }
+   if(post&&req.url().endsWith('/scores')&&fail&&!req.postDataJSON().unranked){
     return r.fulfill({status:fail,json:{},headers:{'Access-Control-Allow-Origin':origin}})
    }
    const clock=Date.now
@@ -55,10 +58,10 @@ try{
   await page.goto(origin)
   return page
  }
- const finish=async page=>{
+ const finish=async (page,coins=3)=>{
   await page.evaluate(()=>window.start())
   if(local)await page.waitForTimeout(151000)
-  await page.evaluate(()=>window.finish())
+  await page.evaluate(n=>window.finish(n),coins)
  }
  const rider=await makeTab()
  await finish(rider)
@@ -109,11 +112,29 @@ try{
   await other.evaluate(()=>window.showBoard())
   await other.waitForSelector('#rankList strong')
   assert.equal(await other.locator('#rankList .scoreLine').count(),total+2)
+  console.log('Two failed runs persisted across another ride and reload and retried once')
   fail=422
-  await finish(other)
-  await other.waitForFunction(()=>document.querySelector('#notice')?.textContent.includes('could not be verified'))
+  await finish(other,10)
+  await other.waitForFunction(()=>document.querySelector('#notice')?.textContent.includes('in Unranked'))
   assert.equal(await pending(),0)
-  assert.equal(await other.locator('#register button').count(),0)
-  console.log('Two failed runs persisted across another ride and reload, retried once, rejection not queued')
+  assert.match(await other.innerText('#pointBest'),/13,050/)
+  assert.equal(await other.locator('#placement').isVisible(),false)
+  await other.click('#showStandings')
+  await other.waitForSelector('#rankList strong')
+  assert.equal(await other.innerText('#rankList strong'),'13,050')
+  await other.click('[data-period=all]')
+  await other.waitForFunction(()=>document.querySelector('#rankList strong')?.textContent==='12,350')
+  fail=0;failedStart=410
+  await finish(other,1)
+  await other.waitForFunction(()=>document.querySelector('#notice')?.textContent.includes('in Unranked'))
+  assert.match(await other.innerText('#pointBest'),/13,050/)
+  await other.evaluate(()=>localStorage.removeItem('br3:/:highScore'))
+  await other.reload()
+  failedStart=0
+  await finish(other,2)
+  await other.waitForSelector('#handle')
+  assert.match(await other.innerText('#placement'),/rank/)
+  assert.match(await other.innerText('#pointBest'),/13,050/)
+  console.log('Unranked fallback for rejected or expired starts. Lower scores preserved the best in D1.')
  }
 }finally{if(site.listening)site.close();await browser.close();db.close()}

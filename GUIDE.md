@@ -13,7 +13,9 @@
 - Yellow Lightning strips trigger turbo. Wooden ramps launch you over blocks. Crashes cost time.
 - Esc or P pauses. A three-second countdown gives you time to steer when you resume. R restarts. M toggles sound. F toggles fullscreen. Touch controls appear on small screens and touch devices.
 - Finish a ride on the connected site to join the global leaderboard anonymously. The finish screen confirms the save and shows your rider ID. You can attach an optional public, unverified X handle. The next run prefills it for you to confirm. Share on X opens a separate draft for you to review.
-- The trophy shows the top 50 for Today, 7 days or All-time. Faster times break ties. Personal bests for the last 20 course layouts stay on this device. A failed save can retry on this device for up to 24 hours from the course timestamp. The offline game and expired courses are practice rides.
+- The trophy shows the top 50 for Today, 7 days or All-time. Faster times break ties. Unranked includes older game submissions and rides without a verified start.
+- Your personal best is your highest score across rides in this browser. The server groups new rides by a private browser key. Clearing site data or switching devices starts a new personal record. The fastest times for the last 20 courses stay on this device.
+- If a save fails, the game keeps up to ten pending rides and retries when you reconnect. After 24 hours a delayed score can still count toward your best in Unranked. The offline game and expired courses are practice rides.
 
 ## Cast
 

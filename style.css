@@ -231,13 +231,14 @@ body:not(.menu) #lobby *{pointer-events:none}
 .dark,.shareRow>*{border-radius:7px;font:750 14px Inter;letter-spacing:-.02em;padding:12px 13px;white-space:nowrap}
 .dark,#share{background:#191c19;color:white}#share,.shareRow button{display:flex;align-items:center;justify-content:center;text-decoration:none;gap:7px;flex:1;border:1px solid #1e2c2040}
 .shareRow>*:hover,.dark:hover{background:var(--orange);color:white}
+#boardBest{font-weight:750;margin:8px 0;color:#b73d00}
 #notice,#boardNote{font-size:12px;line-height:1.5;margin:7px 0;color:#62675f}
 .boardTitle{margin-bottom:16px;padding-right:28px}
 .scoreLine{display:grid;grid-template-columns:22px minmax(0,1fr) 78px 70px;gap:5px;font:650 14px Inter;align-items:center;border-bottom:1px solid #1b241c20;font-variant-numeric:tabular-nums;padding:12px 4px}
 .scoreLine>div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .scoreLine small{display:block;font-weight:550;letter-spacing:.02em;margin-top:3px}
 #periods{display:flex;padding:4px;background:#181d1b0e;border-radius:10px;gap:4px;margin-bottom:8px}
-#periods button{flex:1;justify-content:center;padding:9px 4px;font-size:13px;font-weight:700;border-radius:7px}
+#periods button{flex:1;justify-content:center;padding:9px 2px;font-size:clamp(11px,3.3vw,13px);white-space:nowrap;font-weight:700;border-radius:7px}
 #periods [aria-pressed=true]{background:var(--black);color:white}
 #placement{font-weight:800;margin-top:12px;color:#b73d00;font-size:15px}
 .scoreLine>strong,.scoreLine>span{text-align:right}.scoreLine.latest{background:#ff630b14;color:#d73a00}

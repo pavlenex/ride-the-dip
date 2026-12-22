@@ -284,7 +284,7 @@ export function ride(renderer,c,opts){
   if(['Space','ArrowDown','ArrowUp','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault()
   if(e.target.matches('input,textarea'))return
   if(e.code==='Escape'||e.code==='KeyP'){e.preventDefault();pause()}
-  else if(e.code==='KeyR')launch(true)
+  else if(e.code==='KeyR')opts.onRestart()
   else if(e.code==='Enter'&&phase==='fly'&&t<1.78)t=1.78
   else{
    if(['ArrowLeft','ArrowRight','KeyA','KeyD'].includes(e.code))stopSteering()

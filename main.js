@@ -40,7 +40,7 @@ function initGraphics(){
 }
 const profile=makeProfile($('profile'),$('scrub'),$('chartRider'))
 let data=initial(),c=course(data),map,game,mode='menu',focus=null,rate=1,needs=true,ready=false,staged
-let verified=false,clock=0,last=0,started=0,average=16,frames=0,locked=false
+let verified=false,clock=0,last=0,started=0,average=16,frames=0,loading
 function size(){
  needs=true
  if(!renderer||contextLost)return
@@ -96,14 +96,18 @@ function state(){
 }
 let toastTimer
 function toast(msg){clearTimeout(toastTimer);$('toast').textContent=msg;toastTimer=setTimeout(()=>$('toast').textContent='',3400)}
-async function reload(manual){
- if(locked){if(manual)toast('Updating prices and mining blocks…');return}
- locked=true;$('refresh').classList.add('busy')
+function reload(manual){
+ if(!loading)loading=loadCourse(manual)
+ else if(manual)toast('Updating prices and mining blocks…')
+ return loading
+}
+async function loadCourse(manual){
+ $('refresh').classList.add('busy')
  try{const d=await update(data,scores.origin)
   if(mode==='menu'&&!$('modal').open){staged=null;verified=true;install(d);if(manual)toast('Course updated with the latest 24 hours')}
   else staged=d
  }catch{if(manual)toast('Couldn’t reach both feeds. The saved course is ready to ride.')}
- finally{locked=false;$('refresh').classList.remove('busy');state()}
+ finally{loading=null;$('refresh').classList.remove('busy');state()}
 }
 function inspect(t){
  focus=t===null?null:clamp(t,0,1);needs=true
@@ -236,20 +240,27 @@ document.fonts.ready.then(async()=>{
  ready=true;$('play').disabled=false
 })
 setInterval(refreshIfStale,300000)
+// The Worker issues starts for 15 minutes. Restart on fresh data before
+// that window closes, even when the rider never went back to the chart.
+const needsCourse=()=>scores.origin&&(!verified||Date.now()/1000-c.end>=890)
+function restart(){
+ if(needsCourse()){home();begin()}
+ else game.launch(true)
+}
 async function begin(){
  if(!ready||starting||mode!=='menu')return
  starting=true;$('play').disabled=true
  const label=$('play').querySelector('span')
  label.textContent='LOADING…'
- try{await loadGraphics()}
+ try{await Promise.all([loadGraphics(),needsCourse()?reload(false):null])}
  catch{toast('Could not load the ride. Refresh to try again.');return}
  finally{starting=false;$('play').disabled=false;label.textContent='START RIDE'}
  if(mode!=='menu')return
- if(scores.origin&&Date.now()/1000-c.end>900)toast('Practice ride · refresh the course to rank')
+ if(staged){verified=true;install(staged);staged=null}
  if(!initGraphics()){modal.close();return}
  modal.close();document.activeElement.blur();inspect(null);mode='zoom';body.className='previewing';$('lobby').inert=true;started=clock;last=0;frames=0;average=16;size()
  map=makeMap(c,profile.layout());$('skip').hidden=false
- game=ride(renderer,c,{sound,plot,onPause:pauseMenu,onFinish:results,onStart:()=>scores.start(c)})
+ game=ride(renderer,c,{sound,plot,onPause:pauseMenu,onFinish:results,onRestart:restart,onStart:()=>scores.start(c)})
 }
 function fly(skip=false){
  if(contextLost)return
@@ -258,7 +269,7 @@ function fly(skip=false){
 }
 $('skip').onclick=()=>{if(mode==='zoom')fly(true)}
 function home(){game?.free();game=null;mode='menu';if(!contextLost)renderer.clear();profile.resize();topography();$('profile').hidden=false;body.className='menu';$('lobby').inert=false;rate=1;size();if(staged){verified=true;install(staged);staged=null}needs=true;refreshIfStale()}
-const scores=scoreboard({show,formatTime})
+const scores=scoreboard({show,formatTime,notify:toast})
 $('board').onclick=()=>scores.open()
 let resultOpen=false
 function pauseMenu(){
@@ -282,7 +293,7 @@ function closeDialog(target){
  modal.close()
  if(mode!=='ride'){if(staged){verified=true;install(staged);staged=null}return}
  if(target==='back'||(resultOpen&&target!=='again'))home()
- else if(target==='again')game.launch(true)
+ else if(target==='again')restart()
  else game.resume()
 }
 modal.oncancel=e=>{e.preventDefault();closeDialog()}

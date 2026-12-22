@@ -1,5 +1,5 @@
 import {get,save,storageScope} from './course.js'
-import {maxAge,validRun} from './rules.js'
+import {validBreakdown,validId} from './rules.js'
 import {validHandle} from './score-data.js'
 
 const prefix='br3:'+storageScope
@@ -10,6 +10,13 @@ export function recordBest(key,time){
  const previous=rows.find(r=>r[0]===key)?.[1]
  const best=Math.min(time,previous||Infinity)
  save('bests',[[key,best],...rows.filter(r=>r[0]!==key).slice(0,19)])
+ return best
+}
+// Record points before any network call, separately from per-course times.
+export function recordPoints(points=0){
+ const stored=get('highScore',0)
+ const best=Math.max(Number.isSafeInteger(stored)&&stored>=0&&stored<=700000?stored:0,points)
+ if(best!==stored)save('highScore',best)
  return best
 }
 export function outbox(origin){
@@ -23,21 +30,26 @@ export function outbox(origin){
     if(!key?.startsWith(pending))continue
     let run
     try{run=JSON.parse(localStorage.getItem(key))}catch{}
-    if(!validRun(run)||key!==pending+run.id||typeof run.ticket!=='string'||run.ticket.length!==44||
-       run.handle!==''&&!validHandle(run.handle)||run.end<Date.now()/1000-maxAge){
+    if(!validBreakdown(run)||key!==pending+run.id||run.handle!==''&&!validHandle(run.handle)||
+       (run.unranked===true?!validId(run.rider):typeof run.ticket!=='string'||run.ticket.length!==44)){
      localStorage.removeItem(key);continue
     }
     rows.push(run)
    }
   }catch{}
-  return rows.sort((a,b)=>a.issued-b.issued)
+  return rows.sort((a,b)=>(a.issued??a.end)-(b.issued??b.end))
  }
  function keep(run){
   try{
-   // The signed submission is single-use and expires. Remove it on acknowledgement.
+   // Keep the highest pending run even if the ten retry slots fill up.
    const saved=queued()
-   if(saved.length>=10&&!saved.some(row=>row.id===run.id))return false
+   let lowest
+   if(saved.length>=10&&!saved.some(row=>row.id===run.id)){
+    lowest=saved.reduce((a,b)=>a.points<=b.points?a:b)
+    if(run.points<=lowest.points)return false
+   }
    localStorage.setItem(pending+run.id,JSON.stringify(run))
+   if(lowest)discard(lowest.id)
    return true
   }catch{return false}
  }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
 import {createHash} from 'node:crypto'
-import {recordBest,clearLegacyTimes} from './local-runs.js'
+import {recordBest,recordPoints,clearLegacyTimes,outbox} from './local-runs.js'
 import {course} from './course.js'
 import {loadSnapshot,validSnapshot} from './feeds.js'
 import {scoreRows,shareURL} from './score-data.js'
@@ -22,6 +22,15 @@ try{
  assert.equal(recordBest('track23',150),125)
  assert.equal(recordBest('track23',90),90)
  assert.equal(JSON.parse(memory.get('br3:bests')).length,20)
+ assert.equal(recordPoints(27700),27700)
+ assert.equal(recordPoints(12000),27700)
+ const box=outbox('https://test.invalid')
+ const saved=i=>({id:i.toString(16).padStart(32,'0'),end,version:2,courseId:'btc-'+end,points:i*100,time:150,total:134,passed:0,
+  coins:i,hops:0,flips:0,altHits:0,pedHits:0,lost:0,escaped:0,handle:'',rider:'b'.repeat(32),unranked:true})
+ for(let i=1;i<=11;i++)assert.ok(box.keep(saved(i)))
+ assert.equal(box.queued().length,10)
+ assert.ok(box.queued().some(s=>s.points===1100))
+ assert.equal(box.keep(saved(1)),false)
 }finally{delete globalThis.localStorage}
 assert.ok(validSnapshot(seed,end))
 assert.ok(!validSnapshot({...seed,end:end+9000},end))
