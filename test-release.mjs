@@ -30,7 +30,7 @@ let fallback=false,missing=false,calls=0
 try{
  Date.now=()=>end*1000
  globalThis.fetch=async(url,opts)=>{
-  assert.equal(opts.credentials,'omit');assert.equal(opts.redirect,'error')
+  assert.equal(opts.credentials,'omit');assert.equal(opts.redirect,'error');assert.equal(opts.cache,'no-store')
   const u=new URL(url)
   if(u.host==='api.exchange.coinbase.com')return Response.json(fallback?[]:rows.slice().reverse())
   if(u.host==='api.kraken.com')return Response.json({result:{XXBTZUSD:rows}})
@@ -51,6 +51,15 @@ try{
  assert.deepEqual(warm,cold)
  assert.ok(calls<initialRequests)
  console.log('Fresh and cached histories agree, block requests',initialRequests,'to',calls)
+ const next=[blocks[0][0]+1,end,'New pool','a'.repeat(64)]
+ history.unshift(next)
+ const advanced=await loadSnapshot(warm)
+ assert.deepEqual(advanced.blocks,[next,...blocks])
+ assert.deepEqual(warm.blocks,blocks,'An ongoing ride must not change under the rider')
+ history[0]=[next[0],end,'Replacement pool','b'.repeat(64)]
+ const replaced=await loadSnapshot(advanced)
+ assert.deepEqual(replaced.blocks,[history[0],...blocks])
+ console.log('New blocks, updated miner attribution and previous ride isolation passed')
  missing=true
  await assert.rejects(loadSnapshot(seed),/Incomplete block data/)
  globalThis.fetch=async()=>new Response('x'.repeat(1024*1024+1))

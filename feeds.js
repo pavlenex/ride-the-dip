@@ -25,7 +25,7 @@ async function api(url,signal,timeout=8500){
  if(signal.aborted)cancel()
  signal.addEventListener('abort',cancel,{once:true})
  try{
-  const res=await fetch(url,{signal:ctrl.signal,credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'})
+  const res=await fetch(url,{signal:ctrl.signal,cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'})
   if(!res.ok||!res.body)throw Error('Unavailable feed')
   const reader=res.body.getReader(),decoder=new TextDecoder()
   let size=0,text=''

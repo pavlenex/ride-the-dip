@@ -80,7 +80,8 @@ function install(d){
 function state(){
  const live=verified&&Date.now()/1000-data.end<900&&Date.now()/1000>=data.end-120
  $('refresh').classList.toggle('live',live)
- const status=(live?'Live':'Saved')+' · '+date(data.end).slice(0,6)+' '+when(data.end)+' UTC'
+ const status=(live?'Live':'Saved')+' · #'+data.blocks[0][0]+' · '+when(data.end)+' UTC'
+ $('refresh').title='Refresh 24-hour course · '+date(data.end)+' '+when(data.end)+' UTC'
  if($('status').textContent!==status)needs=true
  $('status').textContent=status
  c.live=live
@@ -210,7 +211,7 @@ addEventListener('resize',()=>{resizePending=true})
 function refreshIfStale(){
  if(mode==='menu'&&!document.hidden){
   state()
-  if(Date.now()/1000-data.end>600)reload(false)
+  if(Date.now()/1000-data.end>=300)reload(false)
  }
 }
 document.addEventListener('visibilitychange',()=>{last=0;if(ready)refreshIfStale()})
