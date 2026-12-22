@@ -92,29 +92,45 @@ const clearLane={...c,obstacles:[],packs:[],hazards:[],dip:null,drink:{d:5000,x:
 // A tap can start and finish between frames. Feed only the resulting
 // steering bits into the same simulation used to validate a ranked ride.
 {
- const steer=touchSteering(),s=initialRide(),trace=[]
- const route={...clearLane,length:150}
+ let buttons=0,jumps=0
+ const steer=touchSteering(()=>{buttons|=16;jumps++}),s=initialRide(),trace=[]
+ const route={...clearLane,length:500}
  s.spd=launchSpeed
  let ticks=0,lastMask=0
  function advance(count,action=0){
   for(let i=0;i<count;i++){
-   const mask=steer.mask(s)|action
+   const mask=steer.mask(s)|action|buttons
    if(mask!==lastMask)trace.push(ticks*64+mask)
-   lastMask=mask&15;ticks++;action&=15
+   lastMask=mask&15;ticks++;buttons=0
    step(s,route,mask,()=>{})
   }
  }
- const tap=dir=>{steer.press(dir,s);steer.release()}
+ const tap=x=>{steer.down(x,400,390);steer.up(x,400,s)}
  const inLane=i=>assert.ok(Math.abs(s.x-laneX[i])<.1,'lane '+i+' at '+s.x)
- tap(-1);advance(60);inLane(1)
- tap(1);tap(1);advance(80,8);inLane(3)
- steer.press(-1,s);advance(100,4);inLane(0)
- steer.press(1,s);advance(110);inLane(4)
- steer.release();tap(-1);advance(110,16);inLane(3)
- tap(-1);steer.reset();advance(40);inLane(3)
- while(!s.done&&ticks<1200)advance(1)
+ tap(70);advance(60);inLane(1)
+ tap(300);tap(300);advance(80,8);inLane(3)
+ // Finger jitter and an extended press still count as one lane on lift.
+ steer.down(70,400,390);steer.move(75,404,s);advance(90);inLane(3)
+ steer.up(75,404,s);advance(60);inLane(2)
+ // Both directions work on the same half of the screen.
+ steer.down(75,400,390);steer.move(114,400,s);advance(60,4);inLane(3)
+ steer.move(36,400,s);advance(60);inLane(1)
+ steer.up(36,400,s);advance(60);inLane(1)
+ // A drag clamps at the rail. Reversing has no dead travel.
+ steer.down(100,400,390);steer.move(350,400,s);advance(90);inLane(4)
+ steer.up(311,400,s);advance(60);inLane(3)
+ steer.down(75,400,390);steer.move(75,386,s);steer.up(75,386,s)
+ assert.equal(jumps,0)
+ steer.down(300,400,390);steer.move(304,356,s);steer.move(308,310,s);steer.up(310,280,s)
+ advance(14);assert.equal(jumps,1);assert.ok(s.air>0);inLane(3)
+ // A fast swipe may arrive with only down/up. A second swipe flips.
+ steer.down(70,400,390);steer.up(70,340,s);advance(5)
+ assert.equal(jumps,2);assert.ok(s.spin>0);inLane(3)
+ advance(145)
+ steer.down(300,400,390);steer.move(200,400,s);steer.reset();advance(60);inLane(3)
+ while(!s.done&&ticks<3000)advance(1)
  assert.ok(matchesReplay(route,{...stats(s),trace}))
- console.log('Touch taps, hold, reversal, boost, brake, jump, cancel and replay passed')
+ console.log('Tap timing, one-thumb drag, reversal, boost, brake, swipe, flip, cancel and replay passed')
 }
 function testRide(fields={},start={}){
  const test={...clearLane,...fields}

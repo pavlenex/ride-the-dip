@@ -112,7 +112,7 @@ const mobile={width:390,height:844},desktop={width:1280,height:720}
  const send=(type,...touchPoints)=>client.send('Input.dispatchTouchEvent',{type,touchPoints})
  // Chrome may deliver pointer changes on the frame after the CDP call.
  const expectSide=side=>phone.waitForSelector(side?'#steer[data-side="'+side+'"]':'#steer:not([data-side])',{timeout:5000})
- const left={id:1,x:60,y:420},right={...left,x:325}
+ const left={id:1,x:60,y:420},right={...left,x:125}
  const boost=await phone.locator('[data-k="KeyW"]').boundingBox()
  const thumb={id:2,x:boost.x+boost.width/2,y:boost.y+boost.height/2}
  await send('touchStart',left)
@@ -120,14 +120,23 @@ const mobile={width:390,height:844},desktop={width:1280,height:720}
  await send('touchStart',left,thumb)
  await phone.waitForSelector('[data-k="KeyW"].pressed',{timeout:5000})
  await expectSide('left')
+ // Drag and reverse without crossing the screen centre.
  await send('touchMove',right,thumb)
  await expectSide('right')
+ await send('touchMove',left,thumb)
+ await expectSide('left')
  await send('touchCancel')
  await expectSide(null)
  await phone.waitForSelector('#touch .pressed',{state:'detached',timeout:5000})
+ await send('touchStart',left)
+ await expectSide('left')
+ await send('touchMove',{...left,y:345})
+ await expectSide(null)
+ await send('touchEnd')
  await phone.tap('[data-k="Space"]')
  await phone.tap('#pauseBtn')
  assert.match(await phone.innerText('#inside'),/Tap the left or right half/)
+ assert.match(await phone.innerText('#inside'),/Swipe up to jump/)
  await phone.setViewportSize({width:844,height:390})
  await phone.tap('#again')
  await phone.waitForSelector('body.race #steer')
@@ -146,6 +155,6 @@ const mobile={width:390,height:844},desktop={width:1280,height:720}
   assert.ok(calls.includes(endpoint+'/ride-api/start'))
  }else assert.deepEqual(calls,[])
  assert.deepEqual(errors,[])
- console.log('Phone file launch, portrait and landscape steering, multi-touch boost, cancel, jump, restart, pause, return. No CSP or API errors.')
+ console.log('Phone file launch, portrait and landscape steering, same-side drag, multi-touch boost, cancel, swipe, jump, restart, pause, return. No CSP or API errors.')
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

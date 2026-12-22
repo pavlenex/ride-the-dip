@@ -186,30 +186,35 @@ export function ride(renderer,c,opts){
   trail.rain?.(cam,dt)
   renderer.render(scene,cam)
  }
- const surface=$('steer'),steering=touchSteering()
+ const surface=$('steer'),steering=touchSteering(()=>press('Space'))
  let finger=null
  function stopSteering(){
   finger=null;delete surface.dataset.side;steering.reset()
  }
- function turnAt(x){
-  const side=x<innerWidth/2?'left':'right'
-  if(surface.dataset.side===side)return
-  surface.dataset.side=side
-  steering.press(side==='left'?-1:1,st)
+ function hint(){
+  const side=steering.side
+  if(side!==surface.dataset.side){
+   if(side)surface.dataset.side=side
+   else delete surface.dataset.side
+  }
  }
  on(surface,'pointerdown',e=>{
-  if(e.button!==0||paused||resumeIn||phase!=='race'||st.wipe)return
+  if(e.button!==0||finger!==null||paused||resumeIn||phase!=='race'||st.wipe)return
   e.preventDefault()
   surface.setPointerCapture(e.pointerId)
   finger=e.pointerId
-  turnAt(e.clientX)
+  steering.down(e.clientX,e.clientY,innerWidth)
+  hint()
  })
  on(surface,'pointermove',e=>{
-  if(e.pointerId===finger&&Math.abs(e.clientX-innerWidth/2)>8)turnAt(e.clientX)
+  if(e.pointerId!==finger)return
+  steering.move(e.clientX,e.clientY,st)
+  hint()
  })
  on(surface,'pointerup',e=>{
   if(e.pointerId!==finger)return
-  finger=null;delete surface.dataset.side;steering.release()
+  steering.up(e.clientX,e.clientY,st)
+  finger=null;delete surface.dataset.side
  })
  for(const type of ['pointercancel','lostpointercapture'])on(surface,type,e=>{
   if(e.pointerId===finger)stopSteering()

@@ -133,7 +133,7 @@ const outside=(box,e)=>{
  return e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom
 }
 options.onclick=e=>{if(outside(options,e))options.close()}
-const touchHelp='<p class="touchHelp"><b>Tap the left or right half of the screen to move one lane.</b> Hold to keep steering. Slide across the middle to turn back. Tap Jump again in the air to flip.</p>'
+const touchHelp='<p class="touchHelp"><b>Tap the left or right half of the screen to move one lane.</b> Drag sideways anywhere to steer. Swipe up to jump and again in the air to flip. You can also use Jump while steering.</p>'
 $('how').onclick=()=>show(`<h2>How to ride</h2><p>Race the last 24 hours of BTC/USD. Gravity gets you rolling. Dodge the purple mining blocks or hop over them. Earn points for clean passes and coins. Land a backflip over a block for +400. Faster times break ties on the scoreboard.</p>
 ${touchHelp}
 <div class="keyboardHelp">

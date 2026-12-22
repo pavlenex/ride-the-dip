@@ -1,30 +1,58 @@
 import {clamp,laneX} from './course.js'
 import {steeringRate} from './physics.js'
 
-// Generate ordinary steering inputs so touch rides replay like keyboard rides.
-export function touchSteering(){
- let direction=0,lane=null,age=0
+// A tap commits on lift. Movement locks one axis, so an upward swipe
+// doesn't also change lanes and a long press never repeats a tap.
+export function touchSteering(jump){
+ let gesture=null,target=null,settle=0
  const last=laneX.length-1
- function press(side,s){
-  // Rapid taps build on the pending lane even between animation frames.
-  const from=lane??laneX.reduce((best,x,i)=>Math.abs(s.x-x)<Math.abs(s.x-laneX[best])?i:best,0)
-  lane=clamp(from+side,0,last)
-  direction=side
-  age=0
+ function down(x,y,width){
+  gesture={x,y,previous:x,side:x<width/2?-1:1,axis:'',scale:1.7/clamp(width*.1,34,52)}
  }
- function release(){direction=0}
- function reset(){direction=0;lane=null}
+ function move(x,y,s){
+  const g=gesture
+  if(!g)return
+  const dx=x-g.x,dy=y-g.y
+  if(!g.axis){
+   if(Math.max(Math.abs(dx),Math.abs(dy))<9)return
+   if(Math.abs(dy)>Math.abs(dx))g.axis='vertical'
+   else{g.axis='drag';target=s.x}
+  }
+  if(g.axis==='drag'){
+   // Incremental motion lets the thumb reverse immediately at either rail.
+   const delta=x-g.previous
+   target=clamp(target+delta*g.scale,laneX[0],laneX[last])
+   g.previous=x
+   if(delta)g.side=Math.sign(delta)
+  }else if(g.axis==='vertical'&&dy<=-30){
+   g.axis='jump'
+   jump()
+  }
+ }
+ function up(x,y,s){
+  if(!gesture)return
+  move(x,y,s)
+  if(!gesture.axis){
+   // Rapid taps build on the pending lane even between animation frames.
+   const from=target??s.x
+   const lane=laneX.reduce((best,pos,i)=>Math.abs(from-pos)<Math.abs(from-laneX[best])?i:best,0)
+   target=laneX[clamp(lane+gesture.side,0,last)]
+  }
+  if(!gesture.axis||gesture.axis==='drag')settle=60
+  gesture=null
+ }
+ function reset(){gesture=null;target=null;settle=0}
  function mask(s){
-  if(lane===null&&!direction)return 0
-  // At 120 Hz a held thumb takes over after 1/6 s. Let a short tap
-  // finish its lane change, then give control back to the course drift.
-  if(++age>20&&direction)lane=null
-  if(!direction&&age>60){reset();return 0}
-  const target=laneX[lane??(direction<0?0:last)]
-  // Sum the diminishing sideways velocity after releasing the key.
+  if(target===null)return 0
+  // Allow half a second for a lane change, then let course drift resume.
+  if(gesture?.axis!=='drag'&&settle--<=0){target=null;return 0}
+  // Project the remaining coast. Only send ordinary inputs to the replay.
   const stop=s.x+s.dx*(1/steeringRate(s)-1/120)
   const gap=target-stop
   return gap<-.06?1:gap>.06?2:0
  }
- return {press,release,reset,mask}
+ return {down,move,up,reset,mask,get side(){
+  if(!gesture||gesture.axis==='vertical'||gesture.axis==='jump')return ''
+  return gesture.side<0?'left':'right'
+ }}
 }
