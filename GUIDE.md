@@ -11,8 +11,8 @@
 - Jump with Space. Press X or tap Jump again early in the air for a backflip. A late flip can cause a wipeout. Land a flip over a mining block for a 400 point bonus and extra fuel, once per jump.
 - Yellow Lightning strips trigger turbo. Wooden ramps launch you over blocks. Crashes cost time.
 - Esc or P pauses. A three-second countdown gives you time to steer when you resume. R restarts. M toggles sound. F toggles fullscreen. Touch controls appear on small screens and touch devices.
-- Finish a ride on the connected site to join the global leaderboard anonymously. The finish screen confirms the save and shows your rider ID. You can attach an optional, public X handle. Share on X opens a separate draft for you to review.
-- The trophy shows the 50 highest scores across all players. Faster times break ties. Personal course best times stay on this device. If saving fails, retry from the finish screen before leaving it. The offline game has no shared leaderboard.
+- Finish a ride on the connected site to join the global leaderboard anonymously. The finish screen confirms the save and shows your rider ID. You can attach an optional public, unverified X handle. The next run prefills it for you to confirm. Share on X opens a separate draft for you to review.
+- The trophy shows the top 50 for Today, 7 days or All-time. Faster times break ties. Personal bests for the last 20 course layouts stay on this device. A failed save can retry on this device for up to 24 hours from the course timestamp. The offline game and expired courses are practice rides.
 
 ## Cast
 
@@ -36,7 +36,7 @@ The Quantum Hand appears once near the largest dollar drop from a previous high 
 
 ## Data and movement
 
-The game fetches rolling BTC/USD candles at five-minute intervals from Coinbase Exchange, with Kraken as a fallback. It includes the current candle. Endpoints can be approximate by a few minutes. It pages through mempool.space block data and reuses matching cached blocks. Pool names follow mempool.space attribution. An unknown miner is labeled Unknown.
+The shared leaderboard uses one snapshot per five-minute update. The Worker fetches rolling BTC/USD candles at five-minute intervals from Coinbase Exchange, with Kraken as a fallback. It includes the current candle. Endpoints can be approximate by a few minutes. It pages through mempool.space block data and reuses matching cached blocks. Pool names follow mempool.space attribution. An unknown miner is labeled Unknown.
 
 Every one of the 289 five-minute chart readings sets a point on the 3D elevation profile, including the start and finish. The map keeps those points at the chart's screen coordinates as the terrain appears. The game chooses one meters-per-dollar scale for the entire day, based on the day's range and total price movement. Each price difference then has the same vertical scale. A flat price makes a level stretch, a loss makes a descent and a gain makes a climb. A rising day can finish above its start.
 

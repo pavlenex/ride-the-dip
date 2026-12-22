@@ -4,7 +4,8 @@ import {world} from './world.js'
 import {bike} from './rider.js'
 import {items} from './items.js'
 import {dispose} from './geo.js'
-import {initialRide,input,tick,launchSpeed} from './physics.js'
+import {initialRide,launchSpeed} from './physics.js'
+import {step,controlsMask,maxChanges} from './replay.js'
 import {clamp,lerp,cash,when} from './course.js'
 import {mixer} from './audio.js'
 import {quantumHand} from './quantum.js'
@@ -16,7 +17,7 @@ export function ride(renderer,c,opts){
  const sound=mixer(opts.sound),key=new Set()
  const wet=c.weather==='rain'
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
- let resumeIn=0
+ let resumeIn=0,buttons=0,lastMask=0,ticks=0
  const trail=world(c,scene),animate=bike(scene,c.weather),things=items(scene,c,$('labels'))
  const hand=c.dip?quantumHand(scene,c):null
  const controller=new AbortController()
@@ -184,13 +185,13 @@ export function ride(renderer,c,opts){
   renderer.render(scene,cam)
  }
  function clearControls(){
-  key.clear()
+  key.clear();buttons=0
   for(const el of document.querySelectorAll('[data-k]'))el.classList.remove('pressed')
  }
  function launch(skip=false){
   manualGuide=false;showGuide(true)
   lossUntil=0;$('gauge').classList.remove('deduction');$('loss').textContent=''
-  st=initialRide();before.d=undefined;tracking=false;clearControls();stamp=-1;jolt=0;msgTime=0;active=0
+  st=initialRide();st.trace=[];lastMask=ticks=0;opts.onStart();before.d=undefined;tracking=false;clearControls();stamp=-1;jolt=0;msgTime=0;active=0
   for(let light of trail.lights)light.material.color.setHex(0x411418)
   rem=0;resumeIn=0;paused=false;lastCount=-1;phase='fly';t=skip||reduced.matches?1.78:0
   sound.power(true);document.body.className='counting';$('countdown').textContent=''
@@ -217,7 +218,14 @@ export function ride(renderer,c,opts){
    }
   }else{
    rem+=dt
-   while(rem>=1/120&&!st.done){for(const k of fields)before[k]=st[k];before.flip=st.flip;tick(st,c,key,1/120,event);rem-=1/120}
+   while(rem>=1/120&&!st.done){
+    for(const k of fields)before[k]=st[k]
+    before.flip=st.flip
+    const mask=controlsMask(key)|buttons
+    if((mask!==lastMask||buttons)&&st.trace.length<=maxChanges)st.trace.push(ticks*64+mask)
+    ticks++;buttons=0;lastMask=mask&15
+    step(st,c,mask,event);rem-=1/120
+   }
    if(st.time>.56&&lastCount===0){$('countdown').textContent='';lastCount=-1}
    sound.wind(st);display()
   }
@@ -237,7 +245,7 @@ export function ride(renderer,c,opts){
   if(phase==='race'){resumeIn=3;$('countdown').textContent='3'}
  }
  function press(code){
-  if(code==='Space'||code==='KeyX'){if(!resumeIn)input(st,code==='KeyX')}
+  if(code==='Space'||code==='KeyX'){if(!resumeIn)buttons|=code==='Space'?16:32}
   else key.add(code)
  }
  on(window,'keydown',e=>{

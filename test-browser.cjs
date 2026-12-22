@@ -100,7 +100,13 @@ const mobile={width:390,height:844},desktop={width:1280,height:720}
  await phone.tap('[data-k="Space"]');await phone.tap('#pauseBtn')
  await phone.tap('#back')
  assert.deepEqual(await phone.evaluate(()=>window.csp),[])
- assert.deepEqual(requests.filter(s=>s.includes('ride-api')),endpoint?[endpoint+'/ride-api/scores']:[])
+ const calls=requests.filter(s=>s.includes('ride-api'))
+ if(endpoint){
+  assert.ok(calls.includes(endpoint+'/ride-api/scores'))
+  assert.ok(calls.includes(endpoint+'/ride-api/course'))
+  assert.ok(calls.includes(endpoint+'/ride-api/start'))
+  assert.ok(!requests.some(s=>s.includes('mempool.space')))
+ }else assert.deepEqual(calls,[])
  assert.deepEqual(errors,[])
  console.log('Phone file launch, touch jump, pause, return. No CSP or API errors.')
  }finally{await browser.close()}

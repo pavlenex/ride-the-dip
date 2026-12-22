@@ -1,6 +1,20 @@
 # Shared leaderboard
 
-GitHub Pages hosts the game. A Cloudflare Worker serves the top 50 runs from D1. A finish sends a random run receipt, course timestamp, elapsed time, block counts and points. A player can add a public, unverified X handle once. The receipt stays private. An identical retry returns the existing score.
+GitHub Pages hosts the game. The Worker publishes one rolling 24-hour course every five minutes. D1 retains snapshots for about 25 hours to support delayed submissions. The public reads are `/ride-api/course` and `/ride-api/scores`. Filters use `?period=today`, `week` (last seven UTC dates), or `all`.
+
+Each ranked start requests a signed ticket for a recent snapshot. D1 holds the signing key. Finishing sends the ticket and a breakdown of points. The Worker checks the course, elapsed wall time, block count and scoring arithmetic. A run can add an unverified handle once. Repeated requests leave one row. The browser retains up to ten pending submissions until acknowledged, rejected or expired (24 hours from the course timestamp). The Worker caches public listings per isolate for up to 30 seconds and invalidates its own cache after a write.
+
+## Upgrade an existing board
+
+Deploy the Worker and migrations with `npm run deploy:board` before publishing the new site. Wait for the scheduled snapshot to appear at `/ride-api/course` using the configured Origin header. Old clients need to refresh once the new site is live. Old rows keep their original scores and appear only in All-time. The migration has no reliable submission dates for them.
+
+To hide an entry, use its public run ID from the scores API in the Cloudflare D1 console. Change 1 to 0 to restore it. Keep the receipt and board key private.
+
+```sql
+UPDATE runs SET hidden=1 WHERE id='PUBLIC_RUN_ID';
+```
+
+The default checks cannot prove a player took a specific path. To verify every run by replay, set `REPLAY` to `required` in wrangler.json, test the CPU budget and redeploy. This mode replays control changes at 120 Hz and compares the final statistics. It rejects missing inputs and traces over 10,000 changes. Traces are not retained in D1. Enable only with sufficient [Worker CPU time](https://developers.cloudflare.com/workers/platform/limits/). Replay does not detect automation. Keep a single rules version active for the duration of a competition.
 
 ## Publish
 
@@ -17,12 +31,13 @@ Run `npm run test:worker` for an in-memory SQL test with no Cloudflare account. 
 
 ```sh
 npx wrangler@4.176.2 d1 migrations apply DB --local --config worker/wrangler.json
-npx wrangler@4.176.2 dev --local --config worker/wrangler.json --port 8787 --var SITE_ORIGIN:http://127.0.0.1:8080
+npx wrangler@4.176.2 dev --local --config worker/wrangler.json --port 8787 --test-scheduled --var SITE_ORIGIN:http://127.0.0.1:8080
 ```
 
 In a second terminal build and serve the game, then open http://127.0.0.1:8080/.
 
 ```sh
+curl 'http://127.0.0.1:8787/__scheduled'
 SCORE_API_ORIGIN=http://127.0.0.1:8787 npm run build
 python3 -m http.server 8080 --bind 127.0.0.1 --directory docs
 ```

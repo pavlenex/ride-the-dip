@@ -1,7 +1,8 @@
 import {makeServer} from './server.mjs'
 import assert from 'node:assert/strict'
 let origin,root
-const run={id:'test-example-ride',handle:'test_rider',points:10900,time:153.2,end:Math.floor(Date.now()/1000)-3600,passed:119,total:134}
+const run={id:'1'.repeat(32),version:2,hops:33,flips:0,coins:0,escaped:0,altHits:0,pedHits:0,lost:0,handle:'test_rider',points:10900,time:153.2,end:Math.floor(Date.now()/1000)-3600,passed:119,total:134}
+run.courseId='btc-'+run.end
 const post=(item,cookie='')=>fetch(root+'scores',{method:'POST',body:JSON.stringify(item),headers:{'Content-Type':'application/json',origin,cookie}})
 for(const auth of [false,true]){
  const port=auth?48813:48812;origin='http://127.0.0.1:'+port;root=origin+'/ride-api/'
@@ -41,7 +42,7 @@ for(const auth of [false,true]){
   assert.equal((await post({...run,points:-10},cookie)).status,400)
   assert.equal((await post(run,cookie)).status,201)
   assert.equal((await post(run,cookie)).status,409)
-  assert.equal((await post({...run,id:'second-example',time:150},cookie)).status,201)
+  assert.equal((await post({...run,id:'2'.repeat(32),time:150},cookie)).status,201)
   const board=await (await fetch(root+'scores')).json()
   assert.equal(board.scores[0].time,150)
   assert.equal(board.scores[0].handle,auth?'example_user':'test_rider')

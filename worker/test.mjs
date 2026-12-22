@@ -1,57 +1,95 @@
 import assert from 'node:assert/strict'
-import {DatabaseSync} from 'node:sqlite'
-import {readFileSync} from 'node:fs'
 import worker from './index.js'
+import {refresh,current} from './courses.js'
+import {fixture,snapshot} from './fixture.mjs'
+import {initialRide,launchSpeed} from '../physics.js'
+import {course} from '../course.js'
+import {stats,validRun,courseId,rulesVersion} from '../rules.js'
+import {step} from '../replay.js'
 
-const db=new DatabaseSync(':memory:')
-db.exec(readFileSync(new URL('./migrations/0001_runs.sql',import.meta.url),'utf8'))
-// Exercise the production SQL in CI without any Cloudflare credentials.
-const DB={prepare(query){
- const stmt=db.prepare(query)
- return {
-  bind(...values){return {first:()=>stmt.get(...values)}},
-  all(){return {results:stmt.all()}}
- }
-}}
-const SITE_ORIGIN='https://ridethedip.com'
-const env={DB,SITE_ORIGIN,READS:{limit:()=>({success:true})},WRITES:{limit:()=>({success:true})}}
-const url='https://scores.example.org/ride-api/scores'
-const request=(method='GET',body,origin=SITE_ORIGIN)=>worker.fetch(new Request(url,{
- method,headers:{Origin:origin,'Content-Type':'application/json'},body:body&&JSON.stringify(body)
+const origin='https://ridethedip.com'
+const {db,env}=fixture(origin,true)
+const request=(path,body,site=origin,method=body?'POST':'GET')=>worker.fetch(new Request('https://scores.example.org/ride-api/'+path,{
+ method,headers:{Origin:site,'Content-Type':'application/json'},body:body&&JSON.stringify(body)
 }),env)
-const send=run=>request('POST',run)
-const get=async()=>(await (await request()).json()).scores
-const run={id:'a'.repeat(32),end:Math.floor(Date.now()/1000),points:4000,time:149.345,total:122,passed:71,handle:''}
-assert.equal((await request('OPTIONS')).status,204)
-assert.equal((await request()).headers.get('access-control-allow-origin'),SITE_ORIGIN)
-assert.equal((await request('POST',run,'https://example.org')).status,403)
-// Leave enough margin that a slow runner cannot move the future case inside the clock-skew allowance.
-for(const invalid of [{points:4012},{points:-100},{time:4},{time:9999},{total:0},{passed:130},{id:1},{handle:'<tag>'},{end:run.end+3600}]){
- assert.equal((await send({...run,...invalid})).status,400,JSON.stringify(invalid))
-}
-assert.equal((await send({...run,other:'z'.repeat(1200)})).status,400)
-assert.deepEqual(await get(),[])
-const first=await (await send(run)).json()
-assert.notEqual(first.id,run.id)
-assert.equal(first.handle,'')
-assert.deepEqual(await (await send(run)).json(),first)
-assert.equal((await send({...run,points:4200})).status,409)
-assert.equal((await send({...run,handle:'sample_rider'})).status,200)
-assert.equal((await send({...run,handle:'other'})).status,409)
-assert.equal((await (await send(run)).json()).handle,'sample_rider')
-let rows=await get()
-assert.equal(rows.length,1)
-assert.equal(rows[0].id,first.id)
-assert.ok(!JSON.stringify(rows).includes(run.id))
-await send({...run,id:'b'.repeat(32),time:131})
-await send({...run,id:'c'.repeat(32),points:4250})
-rows=await get()
-assert.deepEqual(rows.map(r=>r.points),[4250,4000,4000])
-assert.equal(rows[1].time,131)
-for(let i=0;i<55;i++)await send({...run,id:i.toString(16).padStart(32,'0'),points:50})
-assert.equal((await get()).length,50)
-env.WRITES.limit=()=>({success:false})
-assert.equal((await send(run)).status,429)
-assert.equal((await get()).length,50)
-db.close()
-console.log('D1 schema, limits, CORS, receipt privacy, retry, claims and top 50 passed')
+const send=run=>request('scores',run)
+const get=async(period='all',bindings=env)=>(await (await worker.fetch(new Request('https://scores.example.org/ride-api/scores?period='+period,{headers:{Origin:origin}}),bindings)).json()).scores
+const clock=Date.now
+let now=Math.floor(clock()/1000)
+Date.now=()=>now*1000
+const end=now,data=snapshot(end),start={version:rulesVersion,courseId:courseId(end),end}
+const ticket=async()=>await (await request('start',start)).json()
+try{
+ assert.equal((await request('scores',null,origin,'OPTIONS')).status,204)
+ assert.equal((await request('scores')).headers.get('access-control-allow-origin'),origin)
+ assert.equal((await request('start',start,'https://example.org')).status,403)
+ assert.equal((await request('course')).status,503)
+ assert.equal((await get())[0].rules_version,1)
+ assert.equal((await get('today')).length,0)
+ await refresh(env.DB,async()=>data)
+ assert.deepEqual(await (await request('course')).json(),data)
+ await assert.rejects(refresh(env.DB,async()=>({...data,blocks:[]})))
+ assert.deepEqual(await current(env.DB),data)
+ assert.equal((await request('start',{...start,end:end-86400,courseId:courseId(end-86400)})).status,410)
+ const run={...start,...await ticket(),points:4000,time:149.345,total:data.blocks.length,passed:71,
+  hops:3,coins:0,flips:0,escaped:0,lost:0,altHits:0,pedHits:0,handle:''}
+ assert.ok(validRun(run))
+ assert.equal((await send(run)).status,422,'must ride long enough')
+ now+=180
+ for(const invalid of [{points:700000,passed:0,hops:0},{points:4012},{points:-10},{points:4400},{time:4},{time:9999},
+  {total:0},{total:133},{passed:130},{flips:4},{hops:88},{coins:500},{lost:250},{escaped:2},{id:1},{handle:'<tag>'},
+  {end:1231006505},{end:end+3600},{ticket:'invalid'},{ticket:(await ticket()).ticket},{other:'z'.repeat(1200)}]){
+  const response=await send({...run,...invalid})
+  assert.ok([400,410,422].includes(response.status),JSON.stringify(invalid)+' '+response.status)
+ }
+ const first=await (await send(run)).json()
+ assert.equal(first.rank,1)
+ assert.notEqual(first.id,run.id)
+ assert.equal(first.handle,'')
+ assert.deepEqual(await (await send(run)).json(),first)
+ assert.equal((await send({...run,points:4100,coins:1})).status,409)
+ assert.equal((await send({...run,handle:'sample_rider'})).status,200)
+ assert.equal((await send({...run,handle:'other'})).status,409)
+ assert.equal((await (await send(run)).json()).handle,'sample_rider')
+ const rows=await get()
+ assert.equal(rows.length,2)
+ assert.equal(rows[0].id,first.id)
+ assert.ok(!JSON.stringify(rows).includes(run.id))
+ const starts=await Promise.all(Array.from({length:56},ticket))
+ now+=180
+ for(const t of starts.slice(0,55))assert.equal((await send({...run,...t,time:131})).status,200)
+ const low=await (await send({...run,...starts[55],time:179})).json()
+ assert.equal(low.rank,57)
+ assert.equal((await get()).length,50)
+ db.prepare('UPDATE runs SET hidden=1 WHERE id=?').run(first.id)
+ now+=31
+ assert.equal((await send(run)).status,409)
+ assert.equal((await (await send({...run,...starts[55],time:179})).json()).rank,56)
+ db.exec("UPDATE runs SET created_at=unixepoch()-172800 WHERE created_at IS NOT NULL")
+ now+=31
+ assert.equal((await get('today')).length,0)
+ assert.equal((await get('week')).length,50)
+ assert.equal((await request('scores?period=x')).status,400)
+ const c=course(data),s=initialRide()
+ s.spd=launchSpeed
+ const trace=[4,120*64+16+4,137*64+32+4]
+ let i=0
+ while(!s.done&&i<120000){
+  step(s,c,i===120?20:i===137?36:4,()=>{});i++
+ }
+ assert.ok(s.done)
+ env.REPLAY='required'
+ const replay={...run,...await ticket(),...stats(s),trace}
+ now+=Math.ceil(s.time)
+ const t=performance.now()
+ assert.equal((await send(replay)).status,200)
+ console.log('Full verification on this machine (ms)',Math.round(performance.now()-t))
+ assert.equal((await send({...replay,trace:[8]})).status,422)
+ assert.equal((await send({...replay,trace:[2,1]})).status,422)
+ now=end+86401
+ assert.equal((await send(run)).status,410)
+ assert.equal((await request('course')).status,503)
+ env.WRITES.limit=()=>({success:false})
+ assert.equal((await send(run)).status,429)
+ console.log('Migration, snapshots, signed starts, score math, rank, periods, hiding, retries and replay passed')
+}finally{Date.now=clock;db.close()}

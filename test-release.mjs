@@ -1,10 +1,28 @@
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
 import {createHash} from 'node:crypto'
+import {recordBest,clearLegacyTimes} from './local-runs.js'
+import {course} from './course.js'
 import {loadSnapshot,validSnapshot} from './feeds.js'
 import {scoreRows,shareURL} from './score-data.js'
 const seed=JSON.parse(readFileSync('course.json','utf8'))
 const {end,prices,blocks}=seed
+const memory=new Map([['br3:timealtitude-legacy','100'],['other','keep']])
+globalThis.localStorage={
+ get length(){return memory.size},key:i=>Array.from(memory.keys())[i],
+ getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)
+}
+try{
+ clearLegacyTimes()
+ assert.equal(memory.has('br3:timealtitude-legacy'),false)
+ assert.ok(memory.has('other'))
+ const shifted={end:end+10,blocks,prices:prices.map(([t,p])=>[t+10,p])}
+ assert.equal(course(shifted).key,course(seed).key)
+ for(let i=0;i<24;i++)recordBest('track'+i,125)
+ assert.equal(recordBest('track23',150),125)
+ assert.equal(recordBest('track23',90),90)
+ assert.equal(JSON.parse(memory.get('br3:bests')).length,20)
+}finally{delete globalThis.localStorage}
 assert.ok(validSnapshot(seed,end))
 assert.ok(!validSnapshot({...seed,end:end+9000},end))
 for(const bad of [null,{},[],[null],Array(331).fill(blocks[0]),[['height',...blocks[0].slice(1)]],[[...blocks[0].slice(0,3),'bogus']],[[blocks[0][0],end,{},blocks[0][3]]]]){

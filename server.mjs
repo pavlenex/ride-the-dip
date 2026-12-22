@@ -1,4 +1,5 @@
 // Optional same-origin scoreboard server. The standalone game does not need this.
+import {validRun} from './rules.js'
 import {createServer} from 'node:http'
 import {readFileSync} from 'node:fs'
 import {DatabaseSync} from 'node:sqlite'
@@ -104,12 +105,7 @@ export function makeServer({origin=env.PUBLIC_ORIGIN||base,client=env.X_CLIENT_I
     try{s=JSON.parse(input)}catch{return send(400,{})}
     if(!s||typeof s!=='object')return send(400,{})
     const name=auth?user:s.handle
-    if(typeof name!=='string'||!handle.test(name)||typeof s.id!=='string'||!/^[-a-zA-Z0-9]{10,64}$/.test(s.id)||
-      !Number.isInteger(s.end)||s.end<1231006505||s.end>Date.now()/1000+600||
-      !Number.isInteger(s.points)||s.points<0||s.points>700000||s.points%50||
-      !Number.isFinite(s.time)||s.time<74||s.time>2400||
-      !Number.isInteger(s.total)||s.total<1||s.total>330||
-      !Number.isInteger(s.passed)||s.passed<0||s.passed>s.total)return send(400,{})
+    if(typeof name!=='string'||!handle.test(name)||!validRun(s))return send(400,{})
     const saved=insert.run(s.id,name,s.points,s.time,s.end,+auth)
     if(!saved.changes)return send(409,{})
     return send(201,{handle:name})

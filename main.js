@@ -91,7 +91,7 @@ function toast(msg){clearTimeout(toastTimer);$('toast').textContent=msg;toastTim
 async function reload(manual){
  if(locked){if(manual)toast('Updating prices and mining blocks…');return}
  locked=true;$('refresh').classList.add('busy')
- try{const d=await update(data)
+ try{const d=await update(data,scores.origin)
   if(mode==='menu'&&!$('modal').open){staged=null;verified=true;install(d);if(manual)toast('Course updated with the latest 24 hours')}
   else staged=d
  }catch{if(manual)toast('Couldn’t reach both feeds. The saved course is ready to ride.')}
@@ -223,14 +223,20 @@ function refreshIfStale(){
 document.addEventListener('visibilitychange',()=>{last=0;if(ready)refreshIfStale()})
 addEventListener('online',()=>{if(ready)refreshIfStale()})
 size();topography()
-Promise.all([document.fonts.ready,facesReady]).then(()=>{install(data);ready=true;$('play').disabled=false;requestAnimationFrame(frame);if(!document.hidden)reload(false)})
+Promise.all([document.fonts.ready,facesReady]).then(async()=>{
+ install(data);requestAnimationFrame(frame)
+ const pending=document.hidden?null:reload(false)
+ if(scores.origin&&Date.now()/1000-data.end>900)await pending
+ ready=true;$('play').disabled=false
+})
 setInterval(refreshIfStale,300000)
 function begin(){
  if(!ready||mode!=='menu')return
+ if(scores.origin&&Date.now()/1000-c.end>900)toast('Practice ride · refresh the course to rank')
  if(!initGraphics()){modal.close();return}
  modal.close();document.activeElement.blur();inspect(null);mode='zoom';body.className='previewing';$('lobby').inert=true;started=clock;last=0;frames=0;average=16;size()
  map=makeMap(c,profile.layout());$('skip').hidden=false
- game=ride(renderer,c,{sound,plot,onPause:pauseMenu,onFinish:results})
+ game=ride(renderer,c,{sound,plot,onPause:pauseMenu,onFinish:results,onStart:()=>scores.start(c)})
 }
 function fly(skip=false){
  if(contextLost)return

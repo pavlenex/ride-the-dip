@@ -1,27 +1,53 @@
 import {validHandle} from '../score-data.js'
+import {rulesVersion,validRun,maxAge,courseId} from '../rules.js'
+import {authorize,current,issue,refresh} from './courses.js'
 
-const rankings='SELECT id,handle,points,time,end FROM runs ORDER BY points DESC,time ASC,end DESC,id LIMIT 50'
-// The random receipt stays with the finishing tab. It never appears on the board.
-// A retry can attach one handle but cannot change any of the run's numbers.
-const submit=`INSERT INTO runs (receipt,handle,points,time,end,passed,total)
- VALUES (?,?,?,?,?,?,?)
- ON CONFLICT(receipt) DO UPDATE SET handle=CASE WHEN runs.handle='' THEN excluded.handle ELSE runs.handle END
- WHERE (runs.handle='' OR excluded.handle='' OR runs.handle=excluded.handle)
- AND runs.points=excluded.points AND runs.time=excluded.time AND runs.end=excluded.end
- AND runs.passed=excluded.passed AND runs.total=excluded.total
- RETURNING id,handle`
-
-function validRun(s){
- return s && typeof s.id==='string' && /^[a-f0-9]{32}$/.test(s.id) &&
-  (s.handle==='' || validHandle(s.handle)) &&
-  Number.isInteger(s.total) && s.total>=1 && s.total<=330 &&
-  Number.isInteger(s.passed) && s.passed>=0 && s.passed<=s.total &&
-  Number.isInteger(s.end) && s.end>=1231006505 && s.end<=Date.now()/1000+600 &&
-  Number.isFinite(s.time) && s.time>=Math.max(3900,s.total*34+90)*.77/90 && s.time<=3600 &&
-  Number.isInteger(s.points) && s.points>=0 && s.points<=700000 && s.points%50===0
+const order=' ORDER BY points DESC,time ASC,end DESC,id LIMIT 50'
+const rankings='SELECT id,handle,points,time,end,rules_version FROM runs WHERE hidden=0'
+const rank='SELECT count(*)+1 AS rank FROM runs WHERE hidden=0 AND (points>? OR (points=? AND (time<? OR (time=? AND (end>? OR (end=? AND id<?))))))'
+const insert=`INSERT OR IGNORE INTO runs
+ (receipt,handle,points,time,end,passed,total,created_at,course_id,rules_version,flips,coins,hops,escaped,lost,alt_hits,ped_hits)
+ VALUES (?,?,?,?,?,?,?,unixepoch(),?,?,?,?,?,?,?,?,?) RETURNING id,handle`
+const cache=new WeakMap()
+async function list(env,period,now){
+ const today=Math.floor(now/86400)*86400
+ const since=period==='today'?today:period==='week'?today-6*86400:0
+ // Small, best-effort per-isolate cache. Never cache receipts or submissions.
+ let entries=cache.get(env)
+ if(!entries){entries=new Map();cache.set(env,entries)}
+ const hit=entries.get(period)
+ if(hit?.since===since&&hit.until>now)return hit.results
+ const stmt=env.DB.prepare(rankings+(since?' AND created_at>=?':'')+order)
+ const {results}=await (since?stmt.bind(since):stmt).all()
+ if(cache.get(env)===entries)entries.set(period,{until:now+30,since,results})
+ return results
 }
-
-async function readRun(request){
+async function save(env,s){
+ const db=env.DB
+ const fields=[s.points,s.time,s.end,s.passed,s.total,s.courseId,s.version,s.flips,s.coins,s.hops,s.escaped,s.lost,s.altHits,s.pedHits]
+ const existing=()=>db.prepare('SELECT * FROM runs WHERE receipt=?').bind(s.id).first()
+ let row=await existing()
+ if(!row){
+  row=await db.prepare(insert).bind(s.id,s.handle,...fields).first()
+  if(row)cache.delete(env)
+  else row=await existing() // Concurrent retry.
+ }
+ if(!row||row.hidden)return null
+ if(row.receipt){
+  const stored=[row.points,row.time,row.end,row.passed,row.total,row.course_id,row.rules_version,row.flips,row.coins,
+   row.hops,row.escaped,row.lost,row.alt_hits,row.ped_hits]
+  if(fields.some((x,i)=>x!==stored[i])||s.handle&&row.handle&&s.handle!==row.handle)return null
+  if(s.handle&&!row.handle){
+   row=await db.prepare("UPDATE runs SET handle=? WHERE receipt=? AND handle='' AND hidden=0 RETURNING id,handle")
+    .bind(s.handle,s.id).first()
+   if(!row){row=await existing();if(row?.hidden||row?.handle!==s.handle)return null}
+   cache.delete(env)
+  }
+ }
+ const {rank:position}=await db.prepare(rank).bind(s.points,s.points,s.time,s.time,s.end,s.end,row.id).first()
+ return {id:row.id,handle:row.handle,rank:position}
+}
+async function readRun(request,limit){
  const reader=request.body?.getReader()
  if(!reader)return null
  let bytes=0,text=''
@@ -30,17 +56,21 @@ async function readRun(request){
   const {done,value}=await reader.read()
   if(done)break
   bytes+=value.length
-  if(bytes>1024){await reader.cancel();return null}
+  if(bytes>limit){await reader.cancel();return null}
   text+=decoder.decode(value,{stream:true})
  }
  try{return JSON.parse(text+decoder.decode())}catch{return null}
 }
 
 export default {
+ async scheduled(controller,env){await refresh(env.DB)},
  async fetch(request,env){
   const headers=new Headers({'Cache-Control':'no-store','Vary':'Origin','X-Content-Type-Options':'nosniff'})
   const send=(status,body={})=>Response.json(body,{status,headers})
-  if(new URL(request.url).pathname!=='/ride-api/scores')return send(404)
+  const url=new URL(request.url)
+  const route=url.pathname
+  const scores=route==='/ride-api/scores',course=route==='/ride-api/course',start=route==='/ride-api/start'
+  if(!scores&&!course&&!start)return send(404)
   const origin=request.headers.get('Origin')
   if(!origin||origin!==env.SITE_ORIGIN)return send(403)
   headers.set('Access-Control-Allow-Origin',origin)
@@ -50,24 +80,39 @@ export default {
    headers.set('Access-Control-Max-Age','600')
    return new Response(null,{status:204,headers})
   }
-  if(!['GET','POST'].includes(request.method))return send(405)
+  const read=request.method==='GET'
+  if(read?start:request.method!=='POST'||course)return send(405)
   try{
-   const isRead=request.method==='GET'
-   const gate=isRead?env.READS:env.WRITES
-   const key=request.headers.get('CF-Connecting-IP')||'local'
-   if(!(await gate.limit({key})).success){
+   const now=Math.floor(Date.now()/1000)
+   const gate=read?env.READS:start?env.STARTS:env.WRITES
+   if(!(await gate.limit({key:request.headers.get('CF-Connecting-IP')||'local'})).success){
     headers.set('Retry-After','60')
     return send(429)
    }
-   if(isRead){
-    const {results}=await env.DB.prepare(rankings).all()
-    return send(200,{scores:results})
+   if(course){
+    const data=await current(env.DB)
+    return data&&data.end>=now-900?send(200,data):send(503,{error:'refresh'})
+   }
+   if(read){
+    const period=url.searchParams.get('period')||'all'
+    if(!['all','today','week'].includes(period))return send(400)
+    return send(200,{scores:await list(env,period,now)})
    }
    if(request.headers.get('Content-Type')?.split(';')[0].trim()!=='application/json')return send(415)
-   if(Number(request.headers.get('Content-Length'))>1024)return send(413)
-   const s=await readRun(request)
-   if(!validRun(s))return send(400)
-   const row=await env.DB.prepare(submit).bind(s.id,s.handle,s.points,s.time,s.end,s.passed,s.total).first()
+   const limit=scores&&env.REPLAY==='required'?98304:1024
+   if(Number(request.headers.get('Content-Length'))>limit)return send(413)
+   const s=await readRun(request,limit)
+   if(!s)return send(400)
+   if(s.version!==rulesVersion)return send(422,{error:'version'})
+   if(start){
+    if(s.courseId!==courseId(s.end))return send(400)
+    const receipt=await issue(env,s.end,now)
+    return receipt?send(200,receipt):send(410,{error:'course'})
+   }
+   if(s.end<now-maxAge)return send(410,{error:'course'})
+   if(!validRun(s,now)||(s.handle!==''&&!validHandle(s.handle)))return send(400)
+   if(!await authorize(env,s,now))return send(422,{error:'run'})
+   const row=await save(env,s)
    return row?send(200,row):send(409)
   }catch{return send(503)}
  }

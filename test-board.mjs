@@ -1,52 +1,67 @@
-// Exercise the real finish UI in isolated browser contexts. The optional local
-// Wrangler path is deliberately fixed to loopback so tests never submit live runs.
+// The browser only talks to a mocked Worker or an explicitly selected local D1 instance.
 import {chromium} from 'playwright'
 import {build} from 'esbuild'
-import {readFileSync} from 'node:fs'
 import {createServer} from 'node:http'
-import {DatabaseSync} from 'node:sqlite'
 import assert from 'node:assert/strict'
 import worker from './worker/index.js'
+import {fixture,snapshot} from './worker/fixture.mjs'
+import {refresh} from './worker/courses.js'
 
 const local=process.argv.includes('--local-worker')
 const origin='http://127.0.0.1:8793'
 const api='http://127.0.0.1:8794'
-const db=new DatabaseSync(':memory:')
-db.exec(readFileSync('worker/migrations/0001_runs.sql','utf8'))
-const limit=()=>({success:true})
-const env={SITE_ORIGIN:origin,READS:{limit},WRITES:{limit},DB:{
- prepare(query){
-  const sql=db.prepare(query)
-  return {bind:(...args)=>({first:()=>sql.get(...args)}),all:()=>({results:sql.all()})}
- }
-}}
+const {env,db}=fixture(origin)
+const data=snapshot(Math.floor(Date.now()/1000)-300)
+await refresh(env.DB,async()=>data)
 const code=(await build({bundle:true,write:false,stdin:{resolveDir:process.cwd(),contents:`
  import {scoreboard} from './scores.js'
+ import {course,update,initial} from './course.js'
  const board=scoreboard({show:html=>{document.body.innerHTML=html},formatTime:t=>t+' s'})
- window.finish=()=>board.finish({score:12350,time:179.45,passed:97,next:105,coins:2,flips:0,hits:8,top:56},
-  {end:Math.floor(Date.now()/1000),key:'test',change:-2.5,drop:817})
+ let c
+ window.start=async()=>{
+  c=course(await update(initial(),board.origin))
+  board.start(c)
+ }
+ window.finish=()=>board.finish({score:12350,time:149.45,passed:97,next:c.obstacles.length,coins:3,flips:0,hops:48,
+   lost:0,altHits:0,pedHits:0,hits:8,top:56,escape:0},c)
  window.showBoard=()=>board.open()
 `}})).outputFiles[0].text
 const browser=await chromium.launch({channel:'chrome',headless:true})
 const html=`<meta name="score-api" content="${api}"><body><script>${code}</script>`
 const site=createServer((req,res)=>{res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end(html)})
+let fail=0
 try{
  if(local)await new Promise((resolve,reject)=>site.once('error',reject).listen(8793,'127.0.0.1',resolve))
  const makeTab=async()=>{
   const page=await browser.newPage()
+  page.on('pageerror',e=>console.error(e))
   if(!local)await page.route(origin+'/',r=>r.fulfill({contentType:'text/html',body:html}))
-  if(!local)await page.route(api+'/ride-api/scores',async r=>{
-   const req=r.request()
-   const res=await worker.fetch(new Request(req.url(),{method:req.method(),headers:{Origin:origin,'Content-Type':'application/json'},body:req.postData()}),env)
+  if(!local)await page.route(api+'/ride-api/**',async r=>{
+   const req=r.request(),post=req.method()==='POST'
+   if(post&&req.url().endsWith('/scores')&&fail){
+    return r.fulfill({status:fail,json:{},headers:{'Access-Control-Allow-Origin':origin}})
+   }
+   const clock=Date.now
+   // Only move the mock clock for issuance so a test race needn't take minutes.
+   if(req.url().endsWith('/start'))Date.now=()=>clock()-160000
+   let res
+   try{res=await worker.fetch(new Request(req.url(),{method:req.method(),headers:{Origin:origin,'Content-Type':'application/json'},body:req.postData()}),env)}
+   finally{Date.now=clock}
    await r.fulfill({status:res.status,headers:Object.fromEntries(res.headers),body:await res.text()})
   })
   await page.goto(origin)
   return page
  }
+ const finish=async page=>{
+  await page.evaluate(()=>window.start())
+  if(local)await page.waitForTimeout(151000)
+  await page.evaluate(()=>window.finish())
+ }
  const rider=await makeTab()
- await rider.evaluate(()=>window.finish())
+ await finish(rider)
  await rider.waitForSelector('#handle')
  assert.match(await rider.innerText('#notice'),/Saved as Rider/)
+ assert.match(await rider.innerText('#placement'),/rank  ?#\d/)
  const other=await makeTab()
  await other.evaluate(()=>window.showBoard())
  await other.waitForSelector('.scoreLine strong')
@@ -55,26 +70,44 @@ try{
  await rider.fill('#handle','@test_rider')
  await rider.click('#post')
  await rider.waitForFunction(()=>document.querySelector('#notice').textContent.includes('@test_rider'))
+ if(!local){
+  await finish(rider)
+  await rider.waitForSelector('#handle')
+  assert.equal(await rider.inputValue('#handle'),'test_rider')
+  assert.match(await rider.innerText('#notice'),/Saved as Rider/)
+ }
  await rider.evaluate(()=>localStorage.clear())
  await rider.close()
  await other.reload()
  await other.evaluate(()=>window.showBoard())
- await other.waitForSelector('#rankList a')
- assert.equal(await other.locator('#rankList a').first().innerText(),'@test_rider')
- assert.equal(await other.locator('#rankList .scoreLine').count(),count)
- console.log('Cross-browser anonymous finish, public claim, storage clear, reload and one score passed')
+ await other.getByText('@test_rider',{exact:false}).first().waitFor()
+ assert.equal(await other.locator('#rankList a').count(),0)
+ const total=count+(local?0:1)
+ assert.equal(await other.locator('#rankList .scoreLine').count(),total)
+ await other.click('[data-period=today]')
+ await other.waitForSelector('#rankList strong')
+ assert.equal(await other.locator('#rankList .scoreLine').count(),total)
+ console.log('Anonymous finish, rank, handle consent, storage clear, second browser, Today and plain text passed')
  if(!local){
-  let offline=true
-  await other.route(api+'/ride-api/scores',r=>offline?r.abort():r.fallback())
-  await other.evaluate(()=>window.finish())
+  fail=503
+  await finish(other)
   await other.waitForSelector('#register button')
-  assert.match(await other.innerText('#notice'),/not saved/)
-  offline=false
-  await other.click('#register button')
-  await other.waitForSelector('#handle')
-  await other.click('#showStandings')
-  await other.waitForSelector('#rankList .latest')
-  assert.equal(await other.locator('#rankList .scoreLine').count(),count+1)
-  console.log('Failed submission, retry and current rank passed')
+  assert.match(await other.innerText('#notice'),/Queued for retry/)
+  await finish(other)
+  await other.waitForSelector('#register button')
+  const pending=()=>other.evaluate(()=>Object.keys(localStorage).filter(k=>k.includes('pending:')).length)
+  assert.equal(await pending(),2)
+  fail=0
+  await other.reload()
+  await other.waitForFunction(()=>!Object.keys(localStorage).some(k=>k.includes('pending:')))
+  await other.evaluate(()=>window.showBoard())
+  await other.waitForSelector('#rankList strong')
+  assert.equal(await other.locator('#rankList .scoreLine').count(),total+2)
+  fail=422
+  await finish(other)
+  await other.waitForFunction(()=>document.querySelector('#notice')?.textContent.includes('could not be verified'))
+  assert.equal(await pending(),0)
+  assert.equal(await other.locator('#register button').count(),0)
+  console.log('Two failed runs persisted across another ride and reload, retried once, rejection not queued')
  }
 }finally{if(site.listening)site.close();await browser.close();db.close()}

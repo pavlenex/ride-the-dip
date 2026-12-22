@@ -1,5 +1,5 @@
 import {loadSnapshot,validSnapshot} from './feeds.js'
-import seed from './course.json'
+import seed from './course.json' with {type:'json'}
 import {hazardLayout,placeDrink,biggestDip} from './hazards.js'
 export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), lerp=(a,b,t)=>a+(b-a)*t
 export const rand = (s=713) => () => ((s=Math.imul(1664525,s)+1013904223|0)>>>0)/4294967296;
@@ -13,8 +13,14 @@ export function initial(){
  const data=get('saved',seed)
  return data?.end>seed.end&&validSnapshot(data)?data:seed
 }
-export async function update(previous){
- const data=await loadSnapshot(previous)
+export async function update(previous,origin=''){
+ let data
+ if(origin){
+  const response=await fetch(origin+'/ride-api/course',{credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(6000)})
+  if(!response.ok)throw Error('Shared course unavailable')
+  data=await response.json()
+  if(!validSnapshot(data))throw Error('Invalid shared course')
+ }else data=await loadSnapshot(previous)
  save('saved',data)
  return data
 }
@@ -113,7 +119,10 @@ export function course({prices,blocks,end}){
  const dip=biggestDip(values,distanceAt,length)
  const hazards=hazardLayout(obstacles,packs,pitch).filter(h=>!dip||h.d<dip.start-15||h.d>dip.start+118)
  const drink=placeDrink(length,obstacles,packs,hazards,pitch,H,dip)
- const key='altitude-'+end+'-'+blocks[0][0]+'-'+length+'-'+Math.round(values[288]*100)
+ // Stable for the same price profile and block layout across reloads.
+ let fingerprint=0
+ for(const ch of JSON.stringify([values,blocks.map(b=>b[0])]))fingerprint=Math.imul(fingerprint,31)+ch.charCodeAt(0)|0
+ const key='v2-'+blocks[0][0]+'-'+(fingerprint>>>0).toString(36)
  // Suppress floating-point noise at exactly -2% without rounding to display precision.
  const change=+((values[288]-values[0])*100/values[0]).toFixed(9)
  const weather=change < -2?'rain':change > 0?'sunny':'overcast'

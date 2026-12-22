@@ -1,6 +1,7 @@
 import {course,initial} from './course.js'
 import {initialRide,tick,input,cruise,launchSpeed} from './physics.js'
 import assert from 'node:assert'
+import {stats,validRun,rulesVersion,courseId} from './rules.js'
 const c=course(initial()),k=new Set()
 console.log(c.length,c.drop,c.change,c.obstacles.length,c.obstacles.slice(0,4))
 for(const play of ['none','steer','jump','risk','boost','brake']){
@@ -23,6 +24,7 @@ for(const play of ['none','steer','jump','risk','boost','brake']){
   assert.ok(Math.abs(st.x)<4.85)
  }
  assert.equal(st.done,true);assert.equal(st.next,c.obstacles.length)
+ assert.ok(validRun({...stats(st),id:'a'.repeat(32),version:rulesVersion,courseId:courseId(c.end),end:c.end},c.end),play)
  if(play==='steer'||play==='jump'){
   assert.equal(st.hits,0);assert.equal(st.passed,c.obstacles.length)
  }

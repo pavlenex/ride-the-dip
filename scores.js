@@ -1,3 +1,5 @@
+import {stats,rulesVersion,courseId} from './rules.js'
+import {outbox,recordBest,clearLegacyTimes} from './local-runs.js'
 import {validHandle,scoreRows,shareURL} from './score-data.js'
 import {date,when,get,save} from './course.js'
 const $=id=>document.getElementById(id)
@@ -10,15 +12,27 @@ export function scoreboard({show,formatTime}){
  const node=web&&document.documentElement.dataset.sharedBoard==='yes'
  const worker=web&&!node&&document.querySelector('meta[name=score-api]')?.content
  const connected=Boolean(worker||node)
+ const queue=worker?outbox(worker):null
+ const busy=new Set()
+ let starting,flushing=false,period='all'
+ clearLegacyTimes()
  let entry,stat,track,upload,auth=false,profile=null,view=0
  async function api(route,body){
+  const payload=body&&JSON.stringify(body)
   const response=await fetch((worker||'')+'/ride-api/'+route,{
    redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',
    mode:worker?'cors':'same-origin',credentials:worker?'omit':'same-origin',
    signal:AbortSignal.timeout(8500),
-   ...body?{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{}
+   ...body?{method:'POST',keepalive:payload.length<60000,headers:{'Content-Type':'application/json'},body:payload}:{}
   })
-  if(!response.ok)throw Error(response.status===429?'Wait a minute and retry.':'Please retry.')
+  if(!response.ok){
+   const messages={400:'The score did not match the game rules.',401:'Sign in and try again.',
+    403:'This site cannot submit scores.',409:'This ride is already registered or hidden.',
+    410:'This course expired. Refresh the chart for a ranked ride.',413:'This ride was too large to verify.',
+    422:'This run could not be verified. Refresh the game before riding again.',429:'Please wait a minute before retrying.'}
+   throw Object.assign(Error(messages[response.status]||'The score service is unavailable.'),{
+    status:response.status,retry:response.status>=500||[408,429].includes(response.status)})
+  }
   return response.json()
  }
  async function session(){
@@ -30,11 +44,33 @@ export function scoreboard({show,formatTime}){
   }catch{}
  }
  if(node)session()
+ function start(c){
+  if(!worker)return
+  const body={end:c.end,courseId:courseId(c.end),version:rulesVersion}
+  starting=api('start',body).then(value=>{
+   if(value.end!==c.end||!(/^[a-f0-9]{32}$/).test(value.id)||typeof value.ticket!=='string')throw Error()
+   return value
+  }).catch(error=>({error:error.status?error.message:'Could not contact the leaderboard at the start.'}))
+  flush()
+ }
  function finish(s,c){
   track=c;stat=s
-  entry={id:receipt(),end:c.end,points:s.score,time:+s.time.toFixed(3),total:s.next,passed:s.passed,handle:''}
-  upload={publicId:null,pending:null,error:'',requested:''}
-  if(worker)submit('')
+  entry={id:receipt(),end:c.end,courseId:courseId(c.end),version:rulesVersion,...stats(s),handle:''}
+  upload={publicId:null,pending:null,error:'',requested:'',rank:null}
+  if(worker){
+   const state=upload,run=entry
+   state.pending=Promise.resolve(starting).then(start=>{
+    state.pending=null
+    if(!start||start.error){
+     state.error='Practice ride. '+(start?.error||'Restart to join the leaderboard.')
+     if(state===upload)register()
+     return
+    }
+    Object.assign(run,{id:start.id,issued:start.issued,ticket:start.ticket})
+    if(start.replay)run.trace=s.trace
+    return submit('',state,run)
+   })
+  }
   results()
  }
  function share(){
@@ -46,8 +82,7 @@ export function scoreboard({show,formatTime}){
   return a.href
  }
  function results(){
-  const s=stat,c=track,old=get('time'+c.key,0),best=!Number.isFinite(old)||old<=0||s.time<=old
-  if(best)save('time'+c.key,s.time)
+  const s=stat,c=track,old=recordBest(c.key,s.time),best=s.time<=old
   show(`<h2>Finish!</h2>
    <div class="finalStats"><div><b>${fmt(s.score)}</b> PTS</div><div>${formatTime(s.time)}<small>${best?'COURSE BEST':'BEST '+formatTime(old)}</small></div></div>
    <div class="row"><b>Blocks cleared</b><strong>${s.passed} / ${s.next}</strong></div>
@@ -55,7 +90,7 @@ export function scoreboard({show,formatTime}){
    <div class="row"><b>BTC / Flips / Wipeouts</b><strong>${s.coins} / ${s.flips} / ${s.hits}</strong></div>
    ${s.escape?`<div class="row"><b>Quantum Hand</b><strong>${s.escape===1?'Escaped  +500':'Caught'}</strong></div>`:''}
    ${s.altHits+s.pedHits?`<div class="row"><b>Penalties</b><span>${s.altHits} altcoin${s.altHits===1?'':'s'} · ${s.pedHits} pedestrian${s.pedHits===1?'':'s'}</span><strong>${s.lost?'−'+fmt(s.lost):0} pts</strong></div>`:''}
-   <div id="register"></div>
+   <div id="placement" hidden></div><div id="register"></div>
    <div class="shareRow"><a target="_blank" rel="noopener noreferrer" id="share">${glyph} Share on X</a><button id="showStandings"><svg><use href="#trophy"/></svg>Scoreboard</button></div>
    <button class="action" id="again">RIDE AGAIN</button><button class="link" id="back">Price chart</button>`)
   $('share').href=share()
@@ -66,6 +101,9 @@ export function scoreboard({show,formatTime}){
   const box=$('register')
   if(!box)return
   box.innerHTML='<p id="notice" role="status"></p>'
+  const placement=$('placement')
+  placement.hidden=!upload.rank
+  if(upload.rank)placement.textContent='All-time rank  #'+fmt(upload.rank)
   const notice=$('notice')
   const action=(label,fn)=>{
    const btn=document.createElement('button')
@@ -76,7 +114,7 @@ export function scoreboard({show,formatTime}){
   if(upload.pending){notice.textContent='Saving to the global leaderboard…';return}
   if(upload.error){
    notice.textContent=(upload.publicId?'Score saved, handle update failed. ':'Score not saved. ')+upload.error
-   action('Retry',()=>submit(upload.requested))
+   if(upload.retry)action('Retry',()=>submit(upload.requested))
    return
   }
   if(upload.publicId&&entry.handle){
@@ -94,6 +132,8 @@ export function scoreboard({show,formatTime}){
   }
   box.insertAdjacentHTML('afterbegin',`<form id="claim"><label><span>@</span><input type="text" id="handle" aria-label="X handle" placeholder="X handle" maxlength="16" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button class="dark" id="post">${worker?'Add handle':'Register score'}</button></form>`)
   notice.textContent=worker?'Saved as Rider '+upload.publicId.slice(-5).toUpperCase()+'. Add an optional public X handle.':'Register to list your unverified X handle and score publicly.'
+  const remembered=get('handle','')
+  if(validHandle(remembered))$('handle').value=remembered
   $('claim').onsubmit=e=>{
    e.preventDefault()
    const h=$('handle').value.trim().replace(/^@/,'')
@@ -101,27 +141,55 @@ export function scoreboard({show,formatTime}){
    submit(h)
   }
  }
- function submit(handle){
-  const state=upload,run=entry
-  if(state.pending)return
-  state.requested=handle;state.error=''
-  state.pending=api('scores',{...run,handle}).then(result=>{
+ function submit(handle,state=upload,run=entry){
+  if(state.pending||busy.has(run.id))return state.pending
+  const body={...run,handle}
+  busy.add(run.id)
+  state.requested=handle;state.error='';state.retry=false
+  const saved=queue?.keep(body)
+  state.pending=api('scores',body).then(result=>{
    if(!result||(result.handle!==''&&!validHandle(result.handle))||
       (worker&&(!/^[a-f0-9]{32}$/.test(result.id)||result.id===run.id))||
-      (handle&&result.handle!==handle))throw Error('Please retry.')
+      (handle&&result.handle!==handle))throw Error('Invalid response')
+   queue?.discard(run.id)
    state.publicId=worker?result.id:run.id
+   if(Number.isSafeInteger(result.rank)&&result.rank>0)state.rank=result.rank
    run.handle=result.handle
+   if(handle&&!auth)save('handle',handle)
   }).catch(error=>{
-   state.error=error.message==='Wait a minute and retry.'?error.message:'Check your connection and retry.'
+   state.retry=error.retry??true
+   state.error=error.status?error.message:'Check your connection.'
+   if(!state.retry)queue?.discard(run.id)
+   else if(saved)state.error+=' Queued for retry.'
   }).finally(()=>{
-   state.pending=null
+   busy.delete(run.id);state.pending=null
    if(state===upload)register()
   })
-  register()
+  if(state===upload)register()
+  return state.pending
  }
- addEventListener('online',()=>{
-  if(worker&&upload?.error&&!upload.pending)submit(upload.requested)
- })
+ async function flush(){
+  if(!worker||flushing||!navigator.onLine)return
+  flushing=true
+  try{
+   for(const run of queue.queued()){
+    if(busy.has(run.id))continue
+    if(run.id===entry?.id){
+     await submit(run.handle)
+     if(upload.retry)break
+    }else{
+     const state={}
+     await submit(run.handle,state,run)
+     if(state.retry)break
+    }
+   }
+  }finally{flushing=false}
+ }
+ if(worker){
+  flush()
+  addEventListener('online',flush)
+  setInterval(flush,60000)
+ }
  function connect(){
   const w=window.open('/ride-api/login','dipAuth','popup,width=560,height=740')
   if(!w){$('notice').textContent='Allow the sign-in window to connect X.';return}
@@ -137,14 +205,17 @@ export function scoreboard({show,formatTime}){
  }
  function open(fromFinish=false){
   show(`<h2 class="boardTitle">Global leaderboard</h2>
+  ${worker?'<div id="periods" aria-label="Leaderboard period"><button data-period="today">Today</button><button data-period="week">7 days</button><button data-period="all">All-time</button></div>':''}
   <div class="scoreLine legend"><span>#</span><span>RIDER</span><span>TIME</span><span>POINTS</span></div>
   <div id="rankList" aria-live="polite"></div><p id="boardNote"></p>
   <button class="link" id="return">${fromFinish?'Back to results':'Back to chart'}</button>`)
+  for(const button of document.querySelectorAll('#periods button'))button.onclick=()=>{period=button.dataset.period;render()}
   $('return').onclick=()=>{if(fromFinish)results();else $('dismiss').click()}
   render()
  }
  async function render(){
   const list=$('rankList'),note=$('boardNote'),v=++view
+  for(const button of document.querySelectorAll('#periods button'))button.setAttribute('aria-pressed',String(period===button.dataset.period))
   if(!connected){list.textContent='Global leaderboard unavailable.';return}
   list.textContent='Loading…';note.textContent=''
   let rows
@@ -152,7 +223,7 @@ export function scoreboard({show,formatTime}){
    // A player can open the board before the finish request returns.
    await upload?.pending
    if(v!==view||!list.isConnected)return
-   const data=await api('scores')
+   const data=await api(period==='all'?'scores':'scores?period='+period)
    if(!Array.isArray(data?.scores))throw Error('Invalid response')
    rows=scoreRows(data.scores)
   }catch{
@@ -171,12 +242,12 @@ export function scoreboard({show,formatTime}){
    const [rank,name,time,pts]=el.children
    rank.textContent=i+1
    if(s.handle&&validHandle(s.handle)){
-    const link=document.createElement('a');link.href='https://x.com/'+s.handle;link.textContent='@'+s.handle;link.target='_blank';link.rel='noopener noreferrer';name.append(link)
+    name.textContent='@'+s.handle
    }else name.textContent='Rider '+s.id.slice(-5).toUpperCase()
-   const sub=document.createElement('small');sub.textContent=date(s.end).slice(0,6)+' · '+when(s.end)+' UTC';name.append(sub)
+   const sub=document.createElement('small');sub.textContent=date(s.end).slice(0,6)+' · '+when(s.end)+' UTC'+(s.rules_version===1?' · legacy':'');name.append(sub)
    time.textContent=formatTime(s.time);pts.textContent=fmt(s.points);list.append(el)
   })
-  note.textContent='Top 50 runs across all courses. Fastest time breaks ties. '+(auth?'Riders sign in with X.':worker?'Runs are saved anonymously. X handles are optional and unverified.':'Handles are self-reported.')
+  note.textContent='Top 50 runs across all courses. Fastest time breaks ties. '+(auth?'Riders sign in with X.':worker?'Periods start at midnight UTC. Handles are unverified.':'Handles are self-reported.')
  }
- return {finish,open}
+ return {finish,open,start,origin:worker||''}
 }
