@@ -20,7 +20,9 @@ export function validSnapshot(data,now=Math.floor(Date.now()/1000)){
   blocks.every((b,i)=>validBlock(b)&&b[1]>=end-86400&&b[1]<=end+5&&(!i||blocks[i-1][0]>b[0]))&&
   blocks[0][1]>=end-10800
 }
-async function api(url,signal,timeout=8500){
+async function api(url,{signal,scheduled},timeout=8500){
+ // The cron job can wait for slow upstream pages without blocking a rider.
+ if(scheduled)timeout*=3
  const ctrl=new AbortController(),cancel=()=>ctrl.abort(),id=setTimeout(cancel,timeout)
  if(signal.aborted)cancel()
  signal.addEventListener('abort',cancel,{once:true})
@@ -37,6 +39,11 @@ async function api(url,signal,timeout=8500){
    text+=decoder.decode(value,{stream:true})
   }
   return JSON.parse(text+decoder.decode())
+ }catch(error){
+  if(ctrl.signal.aborted&&error?.name==='AbortError'){
+   throw Error(new URL(url).hostname+(signal.aborted?' exceeded the course refresh deadline':' timed out after '+timeout+' ms'))
+  }
+  throw error
  }finally{
   clearTimeout(id)
   signal.removeEventListener('abort',cancel)
@@ -53,21 +60,21 @@ function candles(rows,now){
  if(!validPrices(prices,now))throw Error('Stale prices')
  return prices
 }
-async function fetchPrices(now,signal){
+async function fetchPrices(now,options){
  try{
-  const result=await api('https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=300',signal,6500)
+  const result=await api('https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=300',options,6500)
   return candles(result.reverse(),now)
  }catch{
-  if(signal.aborted)throw Error('Cancelled')
-  const result=await api('https://api.kraken.com/0/public/OHLC?pair=XBTUSD&interval=5',signal)
+  if(options.signal.aborted)throw Error('Price feed exceeded the course refresh deadline')
+  const result=await api('https://api.kraken.com/0/public/OHLC?pair=XBTUSD&interval=5',options)
   return candles(result.result.XXBTZUSD,now)
  }
 }
-async function fetchBlocks(now,cache,signal){
+async function fetchBlocks(now,cache,options){
  const blocks=[],known=new Map(cache.blocks.map(b=>[b[0],b]))
  for(let i=0;i<22;i++){
   const height=blocks.length?blocks.at(-1)[0]-1:0
-  const page=await api('https://mempool.space/api/v1/blocks'+(height?'/'+height:''),signal)
+  const page=await api('https://mempool.space/api/v1/blocks'+(height?'/'+height:''),options)
   if(!Array.isArray(page)||!page.length||page.length>30)throw Error('Invalid block page')
   for(const row of page){
    const b=[row.height,row.timestamp,row.extras?.pool?.name||'Unknown',row.id]
@@ -82,11 +89,12 @@ async function fetchBlocks(now,cache,signal){
  }
  throw Error('Incomplete 24-hour history')
 }
-export async function loadSnapshot(cache){
+export async function loadSnapshot(cache,{scheduled=false}={}){
  const end=Math.floor(Date.now()/1000),ctrl=new AbortController()
- const timeout=setTimeout(()=>ctrl.abort(),24000)
+ const timeout=setTimeout(()=>ctrl.abort(),scheduled?90000:24000)
+ const options={signal:ctrl.signal,scheduled}
  try{
-  const [prices,blocks]=await Promise.all([fetchPrices(end,ctrl.signal),fetchBlocks(end,cache,ctrl.signal)])
+  const [prices,blocks]=await Promise.all([fetchPrices(end,options),fetchBlocks(end,cache,options)])
   const data={prices,blocks,end}
   if(!validSnapshot(data,end))throw Error('Invalid snapshot')
   return data

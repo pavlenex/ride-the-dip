@@ -80,6 +80,18 @@ try{
  console.log('New blocks, updated miner attribution and previous ride isolation passed')
  missing=true
  await assert.rejects(loadSnapshot(seed),/Incomplete block data/)
+ // Fail a slow page deterministically without waiting for a real provider.
+ const setTimer=globalThis.setTimeout
+ const scheduled=[]
+ try{
+  globalThis.setTimeout=(fn,ms)=>{scheduled.push(ms);if(ms===25500)queueMicrotask(fn);return 0}
+  globalThis.fetch=async(url,{signal})=>{
+   if(url.includes('coinbase.com'))return Response.json(rows.slice().reverse())
+   return new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}))
+  }
+  await assert.rejects(loadSnapshot(seed,{scheduled:true}),/mempool.space timed out after 25500 ms/)
+  assert.deepEqual(scheduled,[90000,19500,25500])
+ }finally{globalThis.setTimeout=setTimer}
  globalThis.fetch=async()=>new Response('x'.repeat(1024*1024+1))
  await assert.rejects(loadSnapshot(seed),/too large/)
 }finally{Date.now=clock;globalThis.fetch=original}

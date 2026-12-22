@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import worker from './index.js'
+import {seedSQL} from './seed.mjs'
 import {refresh,current} from './courses.js'
 import {fixture,snapshot} from './fixture.mjs'
 import {initialRide,launchSpeed} from '../physics.js'
@@ -26,7 +27,18 @@ try{
  assert.equal((await request('course')).status,503)
  assert.equal((await get())[0].rules_version,1)
  assert.equal((await get('today')).length,0)
- await refresh(env.DB,async()=>data)
+ const firstCourse=snapshot(end-5)
+ firstCourse.blocks[0][2]="Rider's pool"
+ assert.equal(db.prepare(seedSQL(firstCourse)).run().changes,1)
+ assert.deepEqual(await current(env.DB),firstCourse)
+ assert.equal(db.prepare(seedSQL(data)).run().changes,0)
+ assert.throws(()=>seedSQL(snapshot(end-1800)),/fresh/)
+ assert.equal((await get()).length,1)
+ await refresh(env.DB,async(prev,options)=>{
+  assert.deepEqual(prev,firstCourse)
+  assert.equal(options.scheduled,true)
+  return data
+ })
  assert.deepEqual(await (await request('course')).json(),data)
  await assert.rejects(refresh(env.DB,async()=>({...data,blocks:[]})))
  assert.deepEqual(await current(env.DB),data)

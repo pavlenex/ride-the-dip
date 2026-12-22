@@ -25,6 +25,10 @@ The default checks cannot prove a player took a specific path. To verify every r
 
 Repeat step 2 for Worker changes. The Worker accepts requests from the exact `SITE_ORIGIN` in [wrangler.json](wrangler.json). A fork needs its own origin and Cloudflare account or unique resource names. A workers.dev endpoint works independently of the game's DNS provider.
 
+## Recover a delayed first course
+
+When the Worker has no fresh course, `/ride-api/course` returns HTTP 503. Check the scheduled invocation status first. If the initial history download times out, run `node worker/seed.mjs --remote` from the deployed checkout. This fetches and validates a full day locally and only inserts a course if the database has none from the last ten minutes. It never updates an existing course or score. The next scheduled job can reuse matching block history. Check that its timestamp advances. Use `--local` with a local migrated database for testing.
+
 ## Local checks
 
 Run `npm run test:worker` for an in-memory SQL test with no Cloudflare account. For a local Worker, run these from the repository root.

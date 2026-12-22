@@ -8,7 +8,7 @@ export async function current(db){
 }
 export async function refresh(db,load=loadSnapshot){
  const previous=await current(db)
- const data=await load(previous||{blocks:[]})
+ const data=await load(previous||{blocks:[]},{scheduled:true})
  if(!validSnapshot(data))throw Error('Invalid course snapshot')
  await db.prepare('INSERT OR IGNORE INTO courses(end,total,snapshot) VALUES(?,?,?)')
   .bind(data.end,data.blocks.length,JSON.stringify(data)).run()
