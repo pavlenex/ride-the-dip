@@ -31,6 +31,8 @@ const mobile={width:390,height:844},desktop={width:1280,height:720}
  const page=await browser.newPage({viewport:desktop});await setup(page)
  await page.goto(custom)
  await page.waitForSelector('#play:enabled',{timeout:25000})
+ assert.deepEqual(await page.locator('footer a').evaluateAll(links=>links.map(a=>a.href)),
+  ['https://github.com/pavlenex/ride-the-dip','https://x.com/pavlenex'])
  assert.deepEqual(await page.evaluate(()=>window.csp),[])
  console.log('Custom domain launch passed with intercepted network')
  await page.goto(project)

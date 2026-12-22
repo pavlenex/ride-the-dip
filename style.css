@@ -249,4 +249,11 @@ body:not(.menu) #lobby *{pointer-events:none}
 .priceRange{display:flex;justify-content:space-between}
 #unsupported{width:max-content;max-width:min(90vw,550px);line-height:1.45}
 #play:disabled{cursor:wait}
+#lobby footer{position:absolute;left:var(--inset);right:var(--inset);bottom:max(5px,env(safe-area-inset-bottom),1.5vh);display:flex;justify-content:space-between;align-items:center;color:#5d635c;font-size:clamp(12px,1vw,14px);font-weight:600;pointer-events:none}
+#lobby footer a{pointer-events:auto;padding:12px 0;text-decoration:none}
+#lobby footer strong{color:var(--black);font-weight:780}
+#lobby footer a:is(:hover,:focus-visible){text-decoration:underline;text-underline-offset:3px}
+@media(max-height:650px){#lobby footer{bottom:max(1px,env(safe-area-inset-bottom));font-size:11px}#lobby footer a{padding:7px 0}}
+@media(max-width:550px){.startArea{bottom:max(10%,calc(env(safe-area-inset-bottom) + 48px))}}
+@media(max-width:550px) and (max-height:540px){.startArea{bottom:33px}#lobby footer{bottom:0}}
 @media(prefers-reduced-motion:reduce){#chartRider,.action,#lobby,#contour{transition:none}}
