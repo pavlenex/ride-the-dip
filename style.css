@@ -245,25 +245,6 @@ body:not(.menu) #lobby *{pointer-events:none}
  body:has(#guideBtn[aria-expanded=true]) #quantum{top:25%}
 }
 
-/* Local character portraits */
-.faceTitle{font-size:clamp(24px,6.5vw,39px);max-width:calc(100% - 35px)}
-.faceRow{display:flex;align-items:center;gap:11px;padding:12px 0;border-top:1px solid #181a1926;font-size:14px}
-.faceRow canvas{width:48px;height:48px;background:#ffdfba;border-radius:50%;object-fit:cover;flex:none}
-.faceRow .pick{margin-left:auto}
-.faceRow button{font-size:13px;min-height:40px}
-.resetFace{font-weight:680;color:#a13a0a}
-#crop{display:block;width:min(256px,80%,38dvh);height:auto;border-radius:50%;outline:4px solid white;box-shadow:0 2px 20px #28232a33;cursor:grab;margin:20px auto;touch-action:none;background:#ffdfba}
-#crop:active{cursor:grabbing}
-#crop:focus-visible{outline-color:var(--orange)}
-.zoomLabel{display:flex;align-items:center;gap:12px;font-size:14px;font-weight:700;margin:14px auto}
-#faceZoom{flex:1;accent-color:var(--orange);min-height:34px;touch-action:none}
-#faceNote{font-size:13px;min-height:1.5em}
-@media(max-width:440px){.faceRow{gap:7px;font-size:13px}.faceRow .pick{padding:9px}.faceRow canvas{width:37px;height:37px}.faceRow button{font-size:12px}}
-
-.faceRow b span{display:block;margin-top:3px;color:#676c64;font-size:.86em;font-weight:550}
-.faceRow canvas{background:#ffc565}
-@media(max-width:355px){.faceRow{gap:5px}.faceRow .pick{padding:7px}.faceRow canvas{width:32px;height:32px}.faceRow b{font-size:12px}}
-
 .symbols{position:absolute;width:0;height:0}
 .priceRange{display:flex;justify-content:space-between}
 #unsupported{width:max-content;max-width:min(90vw,550px);line-height:1.45}

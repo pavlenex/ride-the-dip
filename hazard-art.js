@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Poly,plane,texture} from './geo.js'
-import {portrait,customPortrait} from './portraits.js'
+import {portrait} from './portraits.js'
 import {hazardX} from './hazards.js'
 
 export function altcoin(ticker){
@@ -77,30 +77,8 @@ function expression(role){
   }
  })
 }
-export function defaultFace(role,g){
- if(role==='Mystery miner'){
-  g.fillStyle='#142032';g.fillRect(0,0,96,96)
-  g.fillStyle='#ff8914';g.fillRect(0,0,96,27)
-  g.fillStyle='#f6ffb4';g.fillRect(38,7,20,19)
-  g.fillStyle='#66ffff';g.fillRect(24,42,13,18);g.fillRect(59,42,13,18)
-  g.fillStyle='#00d8ac';g.fillRect(0,79,96,18)
- }else{
-  const map=expression(role)
-  g.drawImage(map.image,5,15,86,65);map.dispose()
- }
-}
 function photoHead(role,parent,size,y,z){
- const img=portrait(role)
- const map=texture(320,320,g=>{
-  if(!customPortrait(role)){g.drawImage(img,0,0);return}
-  g.scale(1.25,1.25)
-  g.beginPath();g.arc(128,128,127,0,Math.PI*2)
-  g.fillStyle='#191727';g.fill()
-  g.beginPath();g.arc(128,128,122,0,Math.PI*2)
-  g.fillStyle='#fffbef';g.fill()
-  g.beginPath();g.arc(128,128,114,0,Math.PI*2);g.clip()
-  g.drawImage(img,14,14,228,228)
- })
+ const map=texture(320,320,g=>g.drawImage(portrait(role),0,0))
  const face=plane(map,size,size,0,y,z,parent)
  face.material.alphaTest=.4;face.material.depthWrite=true;face.material.transparent=false
  face.material.alphaToCoverage=true
@@ -160,7 +138,7 @@ export function pedestrian(role){
  }
  const head=new T.Group()
  const img=portrait(role)
- if(img)photoHead(role,head,customPortrait(role)?1.03:1.2,.174,.18)
+ if(img)photoHead(role,head,1.2,.174,.18)
  else{
   attach(p,head,0,-.97,0)
   plane(expression(role),.64,.483,0,-.023,.345,head)

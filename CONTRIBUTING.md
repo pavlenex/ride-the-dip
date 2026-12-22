@@ -58,7 +58,7 @@ Public entries include the handle, points, time and course timestamp. The server
 - preview.js builds the miniature. geo.js provides shared procedural meshes.
 - world.js, rider.js and items.js render the course, bike, rider and obstacles.
 - hazards.js controls placement, penalties and the Quantum Hand timer. hazard-art.js draws the pedestrians, altcoins, Lightning lanes and spectator. quantum.js animates the hand and its target.
-- cast.js and faces/ supply the built-in portraits and their outlines. portraits.js handles local replacements, cropping and storage.
+- cast.js and faces/ supply the built-in portraits and their outlines. portraits.js prepares the bundled photos for rendering.
 - physics.js runs the simulation. ride.js handles input, cameras and the HUD.
 - audio.js generates sound in Web Audio. page.html and style.css define the interface.
 - server.mjs is the optional score and sign-in service.

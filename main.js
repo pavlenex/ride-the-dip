@@ -1,7 +1,6 @@
 import * as T from 'three'
 import {clamp,lerp,cash,when,date,initial,course,update,save,get} from './course.js'
-import {facePicker,facesReady} from './portraits.js'
-import {defaultFace} from './hazard-art.js'
+import {facesReady} from './portraits.js'
 import {makeProfile} from './profile.js'
 import {scoreboard} from './scores.js'
 import {makeMap} from './preview.js'
@@ -122,7 +121,6 @@ const outside=(box,e)=>{
 }
 options.onclick=e=>{if(outside(options,e))options.close()}
 function show(html){options.close();inside.innerHTML=html;modal.scrollTop=0;modal.showModal();$('dismiss').focus({preventScroll:true})}
-$('faces').onclick=facePicker(show,defaultFace)
 $('how').onclick=()=>show(`<h2>How to ride</h2><p>Race the last 24 hours of BTC/USD. Gravity gets you rolling. Dodge the purple mining blocks or hop over them. Earn points for clean passes, coins and flips. Faster times break ties on the scoreboard.</p>
 <div class="row"><b>Steer</b><span><kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd></span></div>
 <div class="row"><b>Jump</b><kbd>Space</kbd></div>

@@ -42,4 +42,4 @@ The previous refresh read entire JSON responses and could keep making requests a
 
 ### 07 · Privacy and public assets · Operational
 
-[portraits.js, lines 7–40](portraits.js#L7) keeps replacement crops in the browser. Storage keys include the project path on web hosts. This prevents accidental collisions, while other scripts on the same origin still share access to browser storage. Use a dedicated origin if you host unrelated, untrusted projects. The supplied default photos are embedded in the HTML and present in the source archive. Confirm distribution permissions before publishing. The optional server stores submitted handles and scores and keeps session cookies HTTP-only. Keep its credentials and database outside the published directory.
+[portraits.js](portraits.js) only reads the bundled cast. The photos are embedded in the HTML and present in the source archive. Confirm distribution permissions before publishing. The optional server stores submitted handles and scores and keeps session cookies HTTP-only. Keep its credentials and database outside the published directory.

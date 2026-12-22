@@ -14,11 +14,9 @@
 - Finish to save your score on this device. Add your X handle if desired. Share on X opens an editable draft. You decide whether to post.
 - The scoreboard shows up to 50 runs across all courses, ranked by points with faster time as the tiebreaker. Each course also has a personal best time. Browser storage may be temporary or restricted for local files. Keep using the same file, browser and profile for your records.
 
-## Character faces
+## Cast
 
 The default cast uses the four supplied photos. Christine Lagarde, Peter Schiff and Jamie Dimon cross the course as satirical characters. Dorian Nakamoto offers the energy drink once per ride. The game loads all four photos from the standalone HTML, even offline.
-
-Choose Character faces in the Ride menu to replace a portrait with a local JPG, PNG or WebP. Drag the image or use the arrow keys to position it, adjust the zoom and select Use Face. With a custom photo, the character’s role appears in place of the default name. Reset brings back the built-in photo and name. The browser keeps a 256 × 256 crop of each replacement where local storage is available. The game never sends these images to the scoreboard or X.
 
 ## Trail guide
 
