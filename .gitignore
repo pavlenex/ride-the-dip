@@ -1,5 +1,9 @@
 node_modules/
 /docs/index.html
+/docs/offline.html
+/docs/assets/
+/docs/app-*.js
+/docs/part-*.js
 .env
 .env.*
 !.env.example

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {characterName} from './portraits.js'
+export {facesReady} from './portraits.js'
 import {world} from './world.js'
 import {bike} from './rider.js'
 import {items} from './items.js'
@@ -11,7 +12,7 @@ import {mixer} from './audio.js'
 import {quantumHand} from './quantum.js'
 import {grab,energySeconds} from './hazards.js'
 const $=id=>document.getElementById(id)
-export const formatTime=t=>{const cs=Math.round(t*100);return Math.floor(cs/6000)+':'+(cs%6000/100).toFixed(2).padStart(5,'0')}
+import {formatTime} from './score-data.js'
 export function ride(renderer,c,opts){
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(65,innerWidth/innerHeight,.08,980)
  const sound=mixer(opts.sound),key=new Set()

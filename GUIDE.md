@@ -1,6 +1,6 @@
 # Ride the Dip player guide
 
-**Play locally** by following the [build steps](CONTRIBUTING.md#build-and-test) and opening `docs/index.html` in a browser with WebGL 2. The HTML includes the game, portraits, fonts and a saved course. You can ride without an internet connection. Live refresh and posting a score to X require a connection.
+**Play locally** by following the [build steps](CONTRIBUTING.md#build-and-test) and opening `docs/offline.html` in a browser with WebGL 2. The HTML includes the game, portraits, fonts and a saved course. You can ride without an internet connection. Live refresh and posting a score to X require a connection.
 
 ## Ride
 
@@ -16,7 +16,7 @@
 
 ## Cast
 
-The default cast uses the four supplied photos. Christine Lagarde, Peter Schiff and Jamie Dimon cross the course as satirical characters. Dorian Nakamoto offers the energy drink once per ride. The game loads all four photos from the standalone HTML, even offline.
+The default cast uses the four supplied photos. Christine Lagarde, Peter Schiff and Jamie Dimon cross the course as satirical characters. Dorian Nakamoto offers the energy drink once per ride. The site loads the portraits alongside the 3D game. The offline download includes all four.
 
 ## Trail guide
 

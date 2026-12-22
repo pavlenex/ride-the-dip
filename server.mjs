@@ -13,7 +13,7 @@ const base='http://127.0.0.1:'+port
 const apiPath='/ride-api/'
 export function makeServer({origin=env.PUBLIC_ORIGIN||base,client=env.X_CLIENT_ID,secret=env.X_CLIENT_SECRET,
      store=env.SCORE_DB||'scores.sqlite',request=fetch,
-     html=new URL('./docs/index.html',import.meta.url)}={}){
+     html=new URL('./docs/offline.html',import.meta.url)}={}){
  const site=new URL(origin),secure=site.protocol==='https:'
  if(site.origin!==origin||(!secure&&!['localhost','127.0.0.1'].includes(site.hostname)))throw Error('Set PUBLIC_ORIGIN to the exact HTTPS origin, without a trailing slash.')
  if(Boolean(client)!==Boolean(secret))throw Error('Both X_CLIENT_ID and X_CLIENT_SECRET are required for X sign-in.')

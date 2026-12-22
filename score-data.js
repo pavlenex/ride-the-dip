@@ -12,3 +12,4 @@ export function shareURL(href){
  // Preserve the project path and drop URL parameters, fragments and credentials.
  return page.origin+page.pathname.replace(/\/index\.html$/i,'/')
 }
+export const formatTime=t=>{const cs=Math.round(t*100);return Math.floor(cs/6000)+':'+(cs%6000/100).toFixed(2).padStart(5,'0')}

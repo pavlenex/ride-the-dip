@@ -14,20 +14,23 @@ const {env,db}=fixture(origin)
 const data=snapshot(Math.floor(Date.now()/1000)-300)
 await refresh(env.DB,async()=>data)
 const code=(await build({bundle:true,write:false,stdin:{resolveDir:process.cwd(),contents:`
+ import {showDialog,protectFinish} from './dialogs.js'
  import {scoreboard} from './scores.js'
  import {course,update,initial} from './course.js'
- const board=scoreboard({show:html=>{document.body.innerHTML=html},formatTime:t=>t+' s'})
+ const modal=document.getElementById('modal')
+ document.getElementById('dismiss').onclick=()=>modal.close()
+ const board=scoreboard({show:showDialog,formatTime:t=>t+' s'})
  let c
  window.start=async()=>{
   c=course(await update(initial(),board.origin))
   board.start(c)
  }
- window.finish=()=>board.finish({score:12350,time:149.45,passed:97,next:c.obstacles.length,coins:3,flips:0,hops:48,
-   lost:0,altHits:0,pedHits:0,hits:8,top:56,escape:0},c)
+ window.finish=()=>{board.finish({score:12350,time:149.45,passed:97,next:c.obstacles.length,coins:3,flips:0,hops:48,
+   lost:0,altHits:0,pedHits:0,hits:8,top:56,escape:0},c);protectFinish(modal)}
  window.showBoard=()=>board.open()
 `}})).outputFiles[0].text
 const browser=await chromium.launch({channel:'chrome',headless:true})
-const html=`<meta name="score-api" content="${api}"><body><script>${code}</script>`
+const html=`<meta name="score-api" content="${api}"><body><dialog id="modal"><button id="dismiss">Close</button><div id="inside"></div></dialog><script>${code}</script>`
 const site=createServer((req,res)=>{res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end(html)})
 let fail=0
 try{
@@ -59,7 +62,10 @@ try{
  }
  const rider=await makeTab()
  await finish(rider)
+ assert.equal(await rider.evaluate(()=>document.activeElement.tagName),'H2')
+ await rider.keyboard.press('Space')
  await rider.waitForSelector('#handle')
+ assert.ok(await rider.locator('dialog[open]').count())
  assert.match(await rider.innerText('#notice'),/Saved as Rider/)
  assert.match(await rider.innerText('#placement'),/rank  ?#\d/)
  const other=await makeTab()

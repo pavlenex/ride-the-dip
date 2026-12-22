@@ -1,10 +1,18 @@
-import * as T from 'three'
 import {clamp,lerp,cash,when,date,initial,course,update,save,get} from './course.js'
-import {facesReady} from './portraits.js'
 import {makeProfile} from './profile.js'
+import {protectFinish,showDialog as show} from './dialogs.js'
 import {scoreboard} from './scores.js'
-import {makeMap} from './preview.js'
-import {ride,formatTime} from './ride.js'
+import {formatTime} from './score-data.js'
+let WebGLRenderer,makeMap,ride,graphics,starting=false
+// Give the chart a first paint before loading Three.js and decoding portraits.
+function loadGraphics(){
+ if(!graphics)graphics=Promise.all([import('./renderer.js'),import('./preview.js'),import('./ride.js')])
+  .then(async ([engine,preview,racing])=>{
+   WebGLRenderer=engine.WebGLRenderer;makeMap=preview.makeMap;ride=racing.ride
+   await racing.facesReady
+  })
+ return graphics
+}
 const $=s=>document.getElementById(s),body=document.body
 let renderer,contextLost=false,resizePending=false
 const view=$('view')
@@ -12,7 +20,7 @@ const view=$('view')
 function initGraphics(){
  if(renderer)return !contextLost
  try{
-  renderer=new T.WebGLRenderer({canvas:view,antialias:true,alpha:true,powerPreference:'high-performance'})
+  renderer=new WebGLRenderer({canvas:view,antialias:true,alpha:true,powerPreference:'high-performance'})
  }catch{
   $('unsupported').hidden=false
   return false
@@ -121,13 +129,6 @@ const outside=(box,e)=>{
  return e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom
 }
 options.onclick=e=>{if(outside(options,e))options.close()}
-function show(html){
- options.close();inside.innerHTML=html;modal.scrollTop=0
- const heading=inside.querySelector('h2')
- heading.tabIndex=-1
- modal.showModal()
- heading.focus({preventScroll:true})
-}
 $('how').onclick=()=>show(`<h2>How to ride</h2><p>Race the last 24 hours of BTC/USD. Gravity gets you rolling. Dodge the purple mining blocks or hop over them. Earn points for clean passes and coins. Land a backflip over a block for +400. Faster times break ties on the scoreboard.</p>
 <div class="row"><b>Steer</b><span><kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd></span></div>
 <div class="row"><b>Jump</b><kbd>Space</kbd></div>
@@ -223,15 +224,23 @@ function refreshIfStale(){
 document.addEventListener('visibilitychange',()=>{last=0;if(ready)refreshIfStale()})
 addEventListener('online',()=>{if(ready)refreshIfStale()})
 size();topography()
-Promise.all([document.fonts.ready,facesReady]).then(async()=>{
+document.fonts.ready.then(async()=>{
  install(data);requestAnimationFrame(frame)
+ requestAnimationFrame(()=>requestAnimationFrame(()=>loadGraphics().catch(()=>{})))
  const pending=document.hidden?null:reload(false)
  if(scores.origin&&Date.now()/1000-data.end>900)await pending
  ready=true;$('play').disabled=false
 })
 setInterval(refreshIfStale,300000)
-function begin(){
- if(!ready||mode!=='menu')return
+async function begin(){
+ if(!ready||starting||mode!=='menu')return
+ starting=true;$('play').disabled=true
+ const label=$('play').querySelector('span')
+ label.textContent='LOADING…'
+ try{await loadGraphics()}
+ catch{toast('Could not load the ride. Refresh to try again.');return}
+ finally{starting=false;$('play').disabled=false;label.textContent='START RIDE'}
+ if(mode!=='menu')return
  if(scores.origin&&Date.now()/1000-c.end>900)toast('Practice ride · refresh the course to rank')
  if(!initGraphics()){modal.close();return}
  modal.close();document.activeElement.blur();inspect(null);mode='zoom';body.className='previewing';$('lobby').inert=true;started=clock;last=0;frames=0;average=16;size()
@@ -247,7 +256,7 @@ $('skip').onclick=()=>{if(mode==='zoom')fly(true)}
 function home(){game?.free();game=null;mode='menu';if(!contextLost)renderer.clear();profile.resize();topography();$('profile').hidden=false;body.className='menu';$('lobby').inert=false;rate=1;size();if(staged){verified=true;install(staged);staged=null}needs=true;refreshIfStale()}
 const scores=scoreboard({show,formatTime})
 $('board').onclick=()=>scores.open()
-let resultOpen=false,protectUntil=0
+let resultOpen=false
 function pauseMenu(){
  resultOpen=false
  show(`<h2>Paused</h2><p>Steer with A / D or the arrow keys. Space jumps, W boosts, S brakes. Tap X in the air to backflip.</p>
@@ -256,8 +265,9 @@ function pauseMenu(){
  <button class="action" id="resume">RESUME</button><button class="link" id="again">Restart ride</button><button class="link" id="back">Price chart</button>`)
 }
 function results(st){
- resultOpen=true;protectUntil=performance.now()+1000
+ resultOpen=true
  scores.finish(st,c)
+ protectFinish(modal)
 }
 function closeDialog(target){
  if(contextLost&&mode==='ride'&&target!=='back'&&!resultOpen){
@@ -265,13 +275,13 @@ function closeDialog(target){
   if(help)help.textContent='Graphics interrupted. Wait for recovery or return to the price chart to try again.'
   return
  }
- modal.close();protectUntil=0
+ modal.close()
  if(mode!=='ride'){if(staged){verified=true;install(staged);staged=null}return}
  if(target==='back'||(resultOpen&&target!=='again'))home()
  else if(target==='again')game.launch(true)
  else game.resume()
 }
-modal.oncancel=e=>{e.preventDefault();if(performance.now()>=protectUntil)closeDialog()}
+modal.oncancel=e=>{e.preventDefault();closeDialog()}
 modal.onclick=e=>{if(outside(modal,e))closeDialog()}
 
 $('play').onclick=begin
@@ -279,9 +289,6 @@ $('dismiss').onclick=()=>closeDialog()
 inside.onclick=e=>{if(e.target.id==='begin')begin();else if(['again','back','resume'].includes(e.target.id))closeDialog(e.target.id)}
 addEventListener('keydown',e=>{
  if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing||e.target.matches('input,textarea,select,[contenteditable]'))return
- if(resultOpen&&modal.open&&performance.now()<protectUntil&&['Space','Enter','Escape','KeyR'].includes(e.code)){
-  e.preventDefault();return
- }
  if(e.repeat||e.defaultPrevented)return
  if(mode==='zoom'&&(e.code==='Enter'||e.code==='Space')){e.preventDefault();fly(true);return}
  if(mode==='ride'&&modal.open&&e.code==='KeyR'){e.preventDefault();closeDialog('again')}

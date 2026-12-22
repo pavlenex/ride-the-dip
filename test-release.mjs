@@ -86,24 +86,47 @@ try{
 
 // Forks can serve the same build from a project path without a custom domain.
 const files=readdirSync('docs',{withFileTypes:true})
-assert.ok(files.every(entry=>entry.isFile()),'Only regular files belong in docs')
+assert.ok(files.every(e=>e.isFile()||e.name==='assets'&&e.isDirectory()))
 const names=files.map(entry=>entry.name)
-assert.deepEqual(names.filter(name=>name!=='CNAME').sort(),['.nojekyll','index.html'])
+const fixed=names.filter(name=>name!=='CNAME'&&!/^(app|part)-[A-Z0-9]{8}\.js$/.test(name))
+assert.deepEqual(fixed.sort(),['.nojekyll','assets','index.html','offline.html','ride-the-dip.png'])
+const assets=readdirSync('docs/assets',{withFileTypes:true})
+assert.equal(assets.length,7)
+assert.ok(assets.every(a=>a.isFile()&&/^(?:font-[0-9a-f]{16}\.woff2|\w+-[A-Z0-9]{8}\.(?:jpg|webp))$/.test(a.name)))
+const image=readFileSync('docs/ride-the-dip.png')
+assert.equal(image.readUInt32BE(16),1200)
+assert.equal(image.readUInt32BE(20),630)
 if(names.includes('CNAME')){
  const domain=readFileSync('docs/CNAME','utf8').trim()
  assert.ok(domain.length<=253 && domain.includes('.') && domain.split('.').every(label=>
   /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label)
  ),'CNAME must contain one hostname without a protocol, port or path')
 }
-const page=readFileSync('docs/index.html','utf8')
-assert.ok(page.includes(readFileSync('LICENSE','utf8').replace(/\r\n?/g,'\n')),'Missing project license')
-const policy=page.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)?.[1]
-assert.ok(policy&&page.indexOf(policy)<page.indexOf('<style>'))
-assert.doesNotMatch(policy,/unsafe-inline|unsafe-eval/)
-assert.doesNotMatch(page,/<script\s+src=|\sstyle="|data-shared-board="yes"|\/(?:Users|home)\/[^/\s]+\//)
-for(const kind of ['script','style']){
- const value=page.split('<'+kind+'>')[1].split('</'+kind+'>')[0]
- const digest=createHash('sha256').update(value).digest('base64')
- assert.ok(policy.includes(kind+"-src 'sha256-"+digest+"'"))
+const digest=content=>'sha256-'+createHash('sha256').update(content).digest('base64')
+for(const name of ['index','offline']){
+ const page=readFileSync('docs/'+name+'.html','utf8')
+ assert.ok(page.includes(readFileSync('LICENSE','utf8').replace(/\r\n?/g,'\n')),'Missing project license')
+ const policy=page.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)?.[1]
+ assert.ok(policy&&page.indexOf(policy)<page.indexOf('<style>'))
+ assert.doesNotMatch(policy,/unsafe-inline|unsafe-eval/)
+ assert.doesNotMatch(page,/\sstyle="|data-shared-board="yes"|\/(?:Users|home)\/[^/\s]+\//)
+ assert.ok(policy.includes("'"+digest(page.split('<style>')[1].split('</style>')[0])+"'"))
+ assert.match(page,/twitter:card" content="summary_large_image"/)
+ assert.match(page,/og:image" content="https:\/\/ridethedip.com\/ride-the-dip.png"/)
+ if(name==='offline'){
+  assert.ok(policy.includes("'"+digest(page.split('<script>')[1].split('</script>')[0])+"'"))
+  assert.doesNotMatch(page,/<script[^>]*src=|url\(assets\//)
+ }else{
+  const map=page.split('<script type="importmap">')[1].split('</script>')[0]
+  assert.ok(policy.includes("'"+digest(map)+"'"))
+  const [,entry,hash]=page.match(/type="module" src="([^"]+)" integrity="([^"]+)"/)
+  assert.equal(hash,digest(readFileSync('docs/'+entry)))
+  const {integrity}=JSON.parse(map)
+  for(const file of names.filter(n=>n.endsWith('.js'))){
+   assert.equal(integrity['./'+file],digest(readFileSync('docs/'+file)))
+  }
+  assert.ok(page.length<70000)
+  assert.ok(readFileSync('docs/'+entry,'utf8').includes('import('))
+ }
 }
-console.log('Pages content, security policy hashes and offline assets passed')
+console.log('Pages assets, integrity hashes, social card and offline game passed')

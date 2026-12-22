@@ -14,7 +14,9 @@ Use Node.js 24 and npm at the repository root. The browser test uses an installe
     npm run test:browser
     npm audit --audit-level=high
 
-Commit your source changes. Git ignores the generated `docs/index.html`. Open that file to play locally and run `npm run build` again after edits.
+Commit your source changes. Git ignores the generated site in `docs/`. Keep the tracked social card and hosting files. Open `docs/offline.html` to play without a server. To preview the split build, serve `docs/` over HTTP. Run `npm run build` again after edits.
+
+The Pages build loads the menu first, then requests the 3D modules. Content hashes let browsers reuse unchanged scripts, fonts and portraits between releases. The self-contained [offline download](https://ridethedip.com/offline.html) includes all game assets and disables public score submissions.
 
 - `npm test` covers steering, jumps, cadence, weather, exact elevation, pickups, penalties and the Quantum Hand.
 - `npm run test:release` checks the static artifact, hashes, share links, malformed data, price fallback and cached block history.
@@ -47,7 +49,7 @@ For X account verification, configure a confidential web app with OAuth 2.0 in t
 
 The login uses authorization code flow with PKCE and the tweet.read and users.read scopes. The server reads the username from /2/users/me and discards the access token. The session lasts an hour. The rider explicitly registers after connecting. In this mode the board uses the returned handle and displays entries from signed-in accounts only. The local board still works independently.
 
-Public entries include the handle, points, time and course timestamp. The server checks input ranges and rejects duplicate run IDs. Scores are reported by the browser. Treat results as casual rankings. A competitive event would need authoritative run validation. Review privacy, retention and rate limits before operating a public service.
+Public entries include the handle, points, time and course timestamp. The server uses the same score arithmetic and age limits as the Worker. The self-hosted server accepts locally generated courses and omits the Worker's signed start and optional replay. Scores are reported by the browser. Treat results as casual rankings. A competitive event would need authoritative run validation. Review privacy, retention and rate limits before operating a public service.
 
 - [X sign-in documentation](https://docs.x.com/fundamentals/authentication/oauth-2-0/user-access-token)
 - [X Web Intents](https://docs.x.com/x-for-websites/web-intents/overview)

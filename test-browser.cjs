@@ -26,6 +26,13 @@ const mobile={width:390,height:844},desktop={width:1280,height:720}
    const u=r.request().url()
    requests.push(u)
    if(u===project||u===custom)return r.fulfill({path:html,contentType:'text/html'})
+   for(const base of [custom,project]){
+    if(!u.startsWith(base))continue
+    const rel=u.slice(base.length)
+    if(/^(?:(?:app|part)-[A-Z0-9]+\.js|assets\/[a-z0-9_-]+\.(?:woff2|webp|jpg))$/i.test(rel)){
+     return r.fulfill({path:path.resolve('docs',rel)})
+    }
+   }
    if(endpoint&&u===endpoint+'/ride-api/scores')return r.fulfill({json:{scores:[]},headers:{'access-control-allow-origin':'*'}})
    return r.fulfill({status:200,headers:{'access-control-allow-origin':'*'},contentType:'application/json',body:'[]'})
   })
@@ -91,21 +98,23 @@ const mobile={width:390,height:844},desktop={width:1280,height:720}
  await page.waitForSelector('body.menu #play')
  assert.deepEqual(await page.evaluate(()=>window.csp),[])
  console.log('Static project, fallback data, fixed cast, race, pause, return, GPU restore',extension)
+ if(endpoint)assert.ok(!requests.some(s=>s.includes('mempool.space')))
+ const webRequests=requests.length
  await page.close()
  const phone=await browser.newPage({hasTouch:true,isMobile:true,viewport:mobile});await setup(phone)
- await phone.goto(pathToFileURL(html).href)
+ await phone.goto(pathToFileURL(path.resolve('docs/offline.html')).href)
  await phone.waitForSelector('#play:enabled')
  await phone.tap('#play');await phone.tap('#skip')
  await phone.waitForSelector('body.race #tips')
  await phone.tap('[data-k="Space"]');await phone.tap('#pauseBtn')
  await phone.tap('#back')
  assert.deepEqual(await phone.evaluate(()=>window.csp),[])
- const calls=requests.filter(s=>s.includes('ride-api'))
+ assert.ok(!requests.slice(webRequests).some(u=>u.includes('ride-api')))
+ const calls=requests.slice(0,webRequests).filter(s=>s.includes('ride-api'))
  if(endpoint){
   assert.ok(calls.includes(endpoint+'/ride-api/scores'))
   assert.ok(calls.includes(endpoint+'/ride-api/course'))
   assert.ok(calls.includes(endpoint+'/ride-api/start'))
-  assert.ok(!requests.some(s=>s.includes('mempool.space')))
  }else assert.deepEqual(calls,[])
  assert.deepEqual(errors,[])
  console.log('Phone file launch, touch jump, pause, return. No CSP or API errors.')
