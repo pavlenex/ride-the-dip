@@ -1,16 +1,16 @@
 import * as T from 'three'
 import {Poly,peak,texture,plane,chalet,cable,dispose} from './geo.js'
 import {clamp,lerp} from './course.js'
+import {chartY} from './profile.js'
 export function makeMap(c,layout){
  const scene=new T.Scene(),cam=new T.OrthographicCamera(-60,60,40,-40,.1,420)
  const p=new Poly(7131),r=p.r
- // Invert the orthographic projection so all 289 knots stay on the chart pixels.
+ // Keep the price trace fixed while revealing the terrain. Convert from
+ // downward screen Y to upward world Y once, around the centre of the plot.
  const {w,h,l,r:right,top,bottom}=layout,px=(right-l)/98
  const cos=97/Math.hypot(60,97)
  const span=w/px,centerX=(w-l-right)/(2*px),centerY=(top+bottom-h)/(2*px*cos)+.32
- const mid=(c.low+c.range*.5-c.values[0])*c.metersPerDollar
- const scale=(bottom-top)/(px*cos*c.range*c.metersPerDollar)
- const knots=c.values.map((v,i)=>(c.H(c.distanceAt(i/288))-mid)*scale)
+ const knots=c.values.map(v=>((top+bottom)/2-chartY(c,v,top,bottom))/(px*cos))
  const Y=x=>{
   const f=clamp((x+49)*288/98,0,288),i=Math.min(287,Math.floor(f))
   return lerp(knots[i],knots[i+1],f-i)
@@ -115,7 +115,6 @@ export function makeMap(c,layout){
   marks.box(a,y+.25,z,.845,.13,.878,0xaf8bff,.28)
  }
  scene.add(marks.mesh())
- const poles=[]
  for(const s of [-1,1]){
   const x=s*49,y=Y(x)+.36,z=Z(x)
   const pin=new Poly();pin.box(x,y+2.5,z,.2,5.2,.2,0x192022);pin.cone(x,y-.1,z,.64,.27,0x171d1a,16,1,.63)
@@ -126,7 +125,6 @@ export function makeMap(c,layout){
    else{ctx.font='italic 72px Anton,Impact,sans-serif';ctx.fillStyle='white';ctx.textAlign='center';ctx.fillText('START',w/2,91)}
   })
   const banner=plane(flag,5.2,2.53,x+2.6,y+4.42,z,scene);banner.rotation.x=-.46
-  poles.push(new T.Vector3(x,y,z))
  }
  // A miniature rider leads the orange course trace.
  const rider=new T.Group(),ink=0x172124
@@ -159,6 +157,7 @@ export function makeMap(c,layout){
   cam.left=-span/2;cam.right=-cam.left;cam.top=span/aspect/2;cam.bottom=-cam.top
   const x=lerp(centerX,-48,zoom),y=lerp(centerY,Y(-49)+1.2,zoom),z=0
   cam.position.set(x-59*zoom,y+60-30*zoom,z+97-68*zoom)
+  cam.up.set(0,1,0)
   cam.zoom=1+zoom*5;cam.lookAt(x,y,z);cam.updateProjectionMatrix();cam.updateMatrixWorld()
   const f=clamp((time-.75)/1.32,0,1),t=f*f*(3-2*f)
   const riderX=t*98-49
@@ -166,8 +165,14 @@ export function makeMap(c,layout){
   rider.rotation.z=clamp(Math.atan2((Y(riderX+.62)-Y(riderX-.62))*cos,1.24),-.88,.88)
   rider.visible=f>0&&f<1
   const edge=project(t)[0],reveal=t===0?0:clamp(edge+.04+t**15*.15,0,1)
-  renderer.domElement.style.maskImage=reveal>=1?'none':'linear-gradient(90deg,black '+(100*reveal-4)+'%,transparent '+(100*reveal+1.2)+'%)'
-  if(reveal>0)renderer.render(scene,cam)
+  // Keep the WebGL canvas out of the browser's CSS mask compositing path.
+  // Three's scissor dimensions are logical pixels, including on HiDPI displays.
+  if(reveal>=1)return renderer.render(scene,cam)
+  renderer.clear()
+  if(reveal<=0)return
+  renderer.setScissor(0,0,Math.ceil(w*reveal),h)
+  renderer.setScissorTest(true)
+  try{renderer.render(scene,cam)}finally{renderer.setScissorTest(false)}
  }
  return {render,project,free:()=>dispose(scene)}
 }

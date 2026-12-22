@@ -189,7 +189,7 @@ function frame(ms){
   game.prepare()
   const time=(clock-started)*1.25
   map.render(renderer,innerWidth/innerHeight,time)
-  if(time<2.1)profile.draw(c,null,time,map)
+  if(time<2.1)profile.draw(c,null,time)
   else $('profile').hidden=true
   if(time>=3.61)fly()
  }else if(mode==='ride'){
@@ -227,7 +227,7 @@ function begin(){
 }
 function fly(skip=false){
  if(contextLost)return
- mode='ride';rate=1;renderer.domElement.style.maskImage='none';$('profile').hidden=true;$('skip').hidden=true
+ mode='ride';rate=1;$('profile').hidden=true;$('skip').hidden=true
  map.free();map=null;size();game.launch(skip)
 }
 $('skip').onclick=()=>{if(mode==='zoom')fly(true)}

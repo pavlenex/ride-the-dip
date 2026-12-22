@@ -146,3 +146,37 @@ const chart=course({...data,prices:[[data.end-86400,50000],[data.end-86400+600,4
 assert.equal(chart.dip.to,288);assert.equal(chart.dip.from,144)
 assert.equal(course({...data,prices:[[data.end-86400,45000],[data.end,47000]]}).dip,null)
 console.log('Largest drawdown, no dip, lock, grab, steering, jump and one-time +500 passed')
+
+// Run the real Three.js projection without a GPU. Only the decorative flag
+// textures need a stub canvas. Sample the chart sweep and camera dive separately.
+import {makeMap} from './preview.js'
+import {Vector3} from 'three'
+globalThis.document={createElement:()=>({getContext:()=>({fillRect(){},fillText(){}})})}
+try{
+ for(const [w,h] of [[1280,720],[390,844],[844,390]]){
+  const l=w<680?26:Math.max(66,w*.081),r=w-(w<680?37:Math.max(88,w*.086))
+  const top=h*(w<680?.39:.365),bottom=h*(w<680?.676:.697)
+  const values=w===390?[...c.values].reverse():c.values
+  const map=makeMap({...c,values},{w,h,l,r,top,bottom})
+  let scissor=false
+  const renderer={
+   clear(){},setScissor(){},setScissorTest(v){scissor=v},
+   render(scene,camera){
+    const base=new Vector3(0,0,0).project(camera),up=new Vector3(0,1,0).project(camera)
+    assert.ok(up.y>base.y,'The map camera must stay upright')
+   }
+  }
+  for(const t of [0,1.42,2.5,3.1,3.61]){
+   map.render(renderer,w/h,t)
+   assert.ok(!scissor)
+   if(t>2.73)continue
+   values.forEach((value,i)=>{
+    const [x,y]=map.project(i/288)
+    assert.ok(Math.abs(x*w-(l+i*(r-l)/288))<.01)
+    assert.ok(Math.abs(y*h-(bottom-(value-c.low)/c.range*(bottom-top)))<.01)
+   })
+  }
+  map.free()
+ }
+}finally{delete globalThis.document}
+console.log('Upright preview, 289 chart positions, camera dive and scissor reset passed')

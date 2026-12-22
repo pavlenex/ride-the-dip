@@ -47,6 +47,10 @@ function flag(g,x,y,s){
  g.lineWidth=.7;g.strokeRect(0,0,30,20);g.restore()
 }
 const ease=x=>{x=clamp(x,0,1);return x*x*(3-2*x)}
+// Canvas coordinates increase downwards. The 3D preview uses these same pixels.
+export function chartY(c,value,top,bottom){
+ return lerp(bottom,top,(value-c.low)/c.range)
+}
 export function makeProfile(canvas,scrub,sprite){
  let w,h,l,r,top,bottom,dpr
  const ctx=sprite.getContext('2d'),reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -68,7 +72,7 @@ export function makeProfile(canvas,scrub,sprite){
   scale=Math.min(1.25,w<680?.67:h<580?.62:w/1220)
   const radius=11.6*scale,half=18*scale,width=r-l,margin=Math.ceil(half)+3
   const tire=new Float32Array(Math.ceil(width)+margin*2+2)
-  const y=x=>lerp(bottom,top,(c.price(clamp(x/width,0,1))-c.low)/c.range)
+  const y=x=>chartY(c,c.price(clamp(x/width,0,1)),top,bottom)
   for(let i=0;i<tire.length;i++){
    const x=i-margin
    let cy=y(x)-radius
@@ -118,9 +122,9 @@ export function makeProfile(canvas,scrub,sprite){
   biker(ctx,80,80,scale,lerp(a.angle,b.angle,f),distance/(11.6*scale),spin)
   sprite.style.transform='translate3d('+(l+index+f-80)+'px,'+(lerp(a.y,b.y,f)-80)+'px,0)'
  }
- function draw(c,focus,transition=0,map){
+ function draw(c,focus,transition=0){
   const g=canvas.getContext('2d'),small=w<680,short=h<580
-  const y=v=>lerp(bottom,top,(v-c.low)/c.range),x=t=>lerp(l,r,t)
+  const y=v=>chartY(c,v,top,bottom),x=t=>lerp(l,r,t)
   const off=ease(transition/.48),morph=ease(transition/.89),built=ease((transition-.75)/1.32)
   const dot=(u,v,r,col)=>{g.beginPath();g.arc(u,v,r,0,7);g.fillStyle=col;g.fill()}
   g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);g.lineJoin='round';g.lineCap='round'
@@ -131,12 +135,7 @@ export function makeProfile(canvas,scrub,sprite){
   const labelY=base+(short?13:18)
   g.fillStyle='#616660';g.textAlign='left';g.fillText(c.live?'24h ago':'24h earlier',l,labelY)
   g.textAlign='right';g.fillText(c.live?'Now':'Saved · '+date(c.end).slice(0,6)+' '+when(c.end)+' UTC',r,labelY)
-  const pts=c.values.map((v,i)=>{
-   const t=i/288,px=x(t),py=y(v)
-   if(!transition)return [px,py]
-   const [u,b]=map.project(t)
-   return [lerp(px,u*w,morph),lerp(py,b*h,morph)]
-  })
+  const pts=c.values.map((v,i)=>[x(i/288),y(v)])
   g.beginPath();for(const [u,v] of pts)g.lineTo(u,v)
   g.lineTo(r,base);g.lineTo(l,base);g.closePath()
   let grad=g.createLinearGradient(0,top,0,base)
